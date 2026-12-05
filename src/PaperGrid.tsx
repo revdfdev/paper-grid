@@ -1,0 +1,250 @@
+import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
+import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { GridBody } from './components/GridBody.js'
+import { GridHeader } from './components/GridHeader.js'
+import { GridPagination } from './components/GridPagination.js'
+import { GridRail } from './components/GridRail.js'
+import { GridStatusBar } from './components/GridStatusBar.js'
+import { GridToolbar } from './components/GridToolbar.js'
+import { RowActionRail } from './components/RowActionRail.js'
+import { SheetTabs } from './components/SheetTabs.js'
+import type { AggregateQuery } from './charts/types.js'
+import { ChartInsightsDialog } from './insights/ChartInsightsDialog.js'
+import { deriveAggregateFromRows } from './insights/deriveFromRows.js'
+import type { CellPosition, PaperGridApi, PaperGridProps } from './types.js'
+import { useColumnAutosize } from './useColumnAutosize.js'
+import { useGridState } from './useGridState.js'
+
+function defaultGetErrorMessage(error: unknown): string {
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+    return error.message
+  }
+  return 'Failed to load data.'
+}
+
+function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<PaperGridApi<T>>) {
+  const {
+    columns,
+    rows,
+    dataSource,
+    getRowId,
+    rowSelection = 'none',
+    cellSelection = false,
+    stickyHeader = true,
+    framed = true,
+    showRowNumbers = false,
+    columnReorder = false,
+    columnChooser = false,
+    searchable = true,
+    pageSizeOptions = [10, 25, 50, 100],
+    defaultPageSize = 10,
+    entityLabelPlural,
+    sheets,
+    activeSheet,
+    onSheetChange,
+    isLoading,
+    isError,
+    error,
+    onRetry,
+    emptyMessage = 'No records found.',
+    title,
+    description,
+    actions,
+    globalFilters,
+    insights,
+    rowActions,
+    initialPreferences,
+    onPreferencesChange,
+    className,
+  } = props
+
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const [selectedCell, setSelectedCell] = useState<CellPosition | null>(null)
+  const [insightsOpen, setInsightsOpen] = useState(false)
+
+  const state = useGridState({
+    columns,
+    rows,
+    dataSource,
+    getRowId,
+    rowSelection,
+    pageSizeOptions,
+    defaultPageSize,
+    sheets,
+    activeSheet,
+    onSheetChange,
+    propIsLoading: isLoading,
+    propIsError: isError,
+    propError: error,
+    initialPreferences,
+    onPreferencesChange,
+  })
+
+  useImperativeHandle(ref, () => state.api, [state.api])
+
+  const columnWidths = useColumnAutosize(
+    containerRef.current,
+    useMemo(() => state.visibleColumns.map((c) => c.columnId), [state.visibleColumns]),
+  )
+
+  const allSelected =
+    state.pageRows.length > 0 && state.pageRows.every((row) => state.selectedRowIds.has(getRowId(row)))
+
+  const toggleSelectAllOnPage = () => {
+    for (const row of state.pageRows) {
+      const rowId = getRowId(row)
+      const isSelected = state.selectedRowIds.has(rowId)
+      if (allSelected ? isSelected : !isSelected) state.toggleRowSelected(rowId)
+    }
+  }
+
+  const colSpan =
+    state.visibleColumns.length + (rowSelection !== 'none' ? 1 : 0) + (showRowNumbers ? 1 : 0)
+  const startIndex = (state.page - 1) * state.pageSize
+
+  const runInsightQuery = async (query: AggregateQuery) => {
+    if (insights?.dataSource) return insights.dataSource.fetchAggregate(query)
+    return deriveAggregateFromRows(rows ?? [], columns, query)
+  }
+
+  const hasHeader = Boolean(title || description || actions)
+
+  const dndSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  const handleColumnDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event
+    if (over && active.id !== over.id) state.reorderColumns(String(active.id), String(over.id))
+  }
+
+  return (
+    <div ref={containerRef} className={['flex flex-col gap-4', className].filter(Boolean).join(' ')}>
+      {hasHeader ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            {title ? <h2 className="text-lg font-semibold text-base-content">{title}</h2> : null}
+            {description ? <p className="mt-0.5 text-sm text-base-content/60">{description}</p> : null}
+          </div>
+          {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+        </div>
+      ) : null}
+
+      <div
+        className={[
+          'flex items-stretch overflow-hidden',
+          framed ? 'rounded-2xl border border-base-300' : '',
+        ].join(' ')}
+      >
+        {rowActions && rowActions.length > 0 ? (
+          <div className="border-r border-base-300 bg-base-100">
+            <RowActionRail actions={rowActions} selectedRows={state.api.getSelectedRows()} />
+          </div>
+        ) : null}
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {sheets && sheets.length > 0 ? (
+            <div className="border-b border-base-300 bg-base-100 px-3 py-2">
+              <SheetTabs sheets={sheets} activeSheet={activeSheet} onSheetChange={onSheetChange} />
+            </div>
+          ) : null}
+
+          <GridToolbar
+            searchable={searchable}
+            search={state.search}
+            onSearchChange={state.setSearch}
+            columns={state.orderedColumns}
+            density={state.density}
+            onDensityChange={state.setDensity}
+            filters={state.filters}
+            onClearFilter={state.clearFilter}
+            onClearAllFilters={state.clearAllFilters}
+            globalFilters={globalFilters}
+          />
+
+          <div className="overflow-x-auto">
+            <DndContext sensors={dndSensors} onDragEnd={handleColumnDragEnd}>
+              <table className="w-full min-w-max border-separate border-spacing-0">
+                <GridHeader
+                  columns={state.visibleColumns}
+                  sort={state.sort}
+                  onToggleSort={state.toggleSort}
+                  filters={state.filters}
+                  onFilterChange={state.setFilter}
+                  columnReorder={columnReorder}
+                  showRowNumbers={showRowNumbers}
+                  rowSelection={rowSelection}
+                  allSelected={allSelected}
+                  onToggleSelectAll={toggleSelectAllOnPage}
+                  stickyHeader={stickyHeader}
+                  columnWidths={columnWidths}
+                  onColumnPin={state.setColumnPin}
+                />
+                <GridBody
+                  columns={state.visibleColumns}
+                  rows={state.pageRows}
+                  getRowId={getRowId}
+                  isLoading={state.isLoading}
+                  isError={state.isError}
+                  error={state.error}
+                  onRetry={onRetry ?? (dataSource ? state.api.refreshData : undefined)}
+                  emptyMessage={emptyMessage}
+                  showRowNumbers={showRowNumbers}
+                  startIndex={startIndex}
+                  rowSelection={rowSelection}
+                  selectedRowIds={state.selectedRowIds}
+                  onToggleRowSelected={state.toggleRowSelected}
+                  cellSelection={cellSelection}
+                  selectedCell={selectedCell}
+                  onSelectCell={setSelectedCell}
+                  density={state.density}
+                  colSpan={Math.max(colSpan, 1)}
+                  getErrorMessage={defaultGetErrorMessage}
+                />
+              </table>
+            </DndContext>
+          </div>
+
+          <GridPagination
+            page={state.page}
+            pageSize={state.pageSize}
+            pageSizeOptions={pageSizeOptions}
+            totalCount={state.totalCount}
+            onPageChange={state.setPage}
+            onPageSizeChange={state.setPageSize}
+            statusSlot={
+              <GridStatusBar
+                totalCount={state.totalCount}
+                selectedCount={state.selectedRowIds.size}
+                entityLabelPlural={entityLabelPlural}
+              />
+            }
+          />
+        </div>
+
+        {insights || columnChooser ? (
+          <div className="border-l border-base-300 bg-base-100">
+            <GridRail
+              onOpenInsights={insights ? () => setInsightsOpen(true) : undefined}
+              columnChooser={columnChooser}
+              columns={state.orderedColumns}
+              hiddenColumnIds={state.hiddenColumnIds}
+              onToggleColumn={state.toggleColumnVisible}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {insights ? (
+        <ChartInsightsDialog
+          open={insightsOpen}
+          onOpenChange={setInsightsOpen}
+          columns={columns}
+          runQuery={runInsightQuery}
+          insights={insights}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+export const PaperGrid = forwardRef(PaperGridInner) as <T>(
+  props: PaperGridProps<T> & { ref?: React.ForwardedRef<PaperGridApi<T>> },
+) => ReturnType<typeof PaperGridInner>

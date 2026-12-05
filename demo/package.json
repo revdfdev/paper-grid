@@ -1,0 +1,21 @@
+{
+  "name": "paper-grid-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5183",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@revdfdev/paper-grid": "file:..",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.2.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "daisyui": "^5.5.20",
+    "tailwindcss": "^4.2.2",
+    "vite": "^6.0.7"
+  }
+}

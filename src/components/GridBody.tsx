@@ -1,0 +1,155 @@
+import type { ColumnDef, CellPosition, Density, RowId, RowSelectionMode } from '../types.js'
+import { AlertTriangle } from './icons.js'
+
+function pinnedClass(pinned: ColumnDef<unknown>['pinned'], isBody: boolean) {
+  const solidBg = isBody ? 'bg-base-100 group-hover:bg-base-200' : ''
+  if (pinned === 'right') {
+    return `sticky right-0 z-10 shadow-[inset_1px_0_0_theme(colors.base-300)] ${solidBg}`
+  }
+  if (pinned === 'left') {
+    return `sticky left-0 z-10 shadow-[inset_-1px_0_0_theme(colors.base-300)] ${solidBg}`
+  }
+  return ''
+}
+
+export function GridBody<T>({
+  columns,
+  rows,
+  getRowId,
+  isLoading,
+  isError,
+  error,
+  onRetry,
+  emptyMessage,
+  showRowNumbers,
+  startIndex,
+  rowSelection,
+  selectedRowIds,
+  onToggleRowSelected,
+  cellSelection,
+  selectedCell,
+  onSelectCell,
+  density,
+  colSpan,
+  getErrorMessage,
+}: {
+  columns: ColumnDef<T>[]
+  rows: T[]
+  getRowId: (row: T) => RowId
+  isLoading: boolean
+  isError: boolean
+  error: unknown
+  onRetry?: () => void
+  emptyMessage: string
+  showRowNumbers: boolean
+  startIndex: number
+  rowSelection: RowSelectionMode
+  selectedRowIds: Set<RowId>
+  onToggleRowSelected: (rowId: RowId) => void
+  cellSelection: boolean
+  selectedCell: CellPosition | null
+  onSelectCell: (position: CellPosition) => void
+  density: Density
+  colSpan: number
+  getErrorMessage: (error: unknown) => string
+}) {
+  const cellPad = density === 'compact' ? 'px-3 py-1.5' : 'px-3 py-2.5'
+
+  if (isLoading) {
+    return (
+      <tbody>
+        <tr>
+          <td colSpan={colSpan} className="p-8 text-center">
+            <span className="loading loading-spinner loading-sm text-base-content/60" />
+            <span className="ml-2 text-sm text-base-content/60">Loading...</span>
+          </td>
+        </tr>
+      </tbody>
+    )
+  }
+
+  if (isError) {
+    return (
+      <tbody>
+        <tr>
+          <td colSpan={colSpan} className="p-8 text-center">
+            <div className="flex flex-col items-center gap-2 text-error">
+              <AlertTriangle className="size-5" />
+              <span className="text-sm">{getErrorMessage(error)}</span>
+              {onRetry ? (
+                <button type="button" onClick={onRetry} className="btn btn-outline btn-xs mt-1">
+                  Retry
+                </button>
+              ) : null}
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    )
+  }
+
+  if (rows.length === 0) {
+    return (
+      <tbody>
+        <tr>
+          <td colSpan={colSpan} className="p-8 text-center text-sm text-base-content/60">
+            {emptyMessage}
+          </td>
+        </tr>
+      </tbody>
+    )
+  }
+
+  return (
+    <tbody>
+      {rows.map((row, index) => {
+        const rowId = getRowId(row)
+        const selected = selectedRowIds.has(rowId)
+        return (
+          <tr
+            key={rowId}
+            className={`group transition-colors hover:bg-base-200/50 ${selected ? 'bg-primary/5' : ''}`}
+          >
+            {rowSelection !== 'none' ? (
+              <td className={`${cellPad} w-10`}>
+                <input
+                  type={rowSelection === 'single' ? 'radio' : 'checkbox'}
+                  className={rowSelection === 'single' ? 'radio radio-sm' : 'checkbox checkbox-sm'}
+                  checked={selected}
+                  onChange={() => onToggleRowSelected(rowId)}
+                  aria-label="Select row"
+                />
+              </td>
+            ) : null}
+            {showRowNumbers ? (
+              <td className={`${cellPad} w-10 text-right font-mono text-xs text-base-content/40`}>
+                {startIndex + index + 1}
+              </td>
+            ) : null}
+            {columns.map((column) => {
+              const isSelectedCell =
+                cellSelection && selectedCell?.rowId === rowId && selectedCell?.columnId === column.columnId
+              return (
+                <td
+                  key={column.columnId}
+                  data-column-id={column.columnId}
+                  onClick={cellSelection ? () => onSelectCell({ rowId, columnId: column.columnId }) : undefined}
+                  className={[
+                    cellPad,
+                    'text-sm text-base-content',
+                    column.align === 'right' ? 'text-right font-mono tabular-nums' : 'text-left',
+                    cellSelection ? 'cursor-cell' : '',
+                    isSelectedCell ? 'ring-2 ring-inset ring-primary' : '',
+                    pinnedClass(column.pinned, true),
+                  ].join(' ')}
+                >
+                  {column.render(row)}
+                </td>
+              )
+            })}
+          </tr>
+        )
+      })}
+    </tbody>
+  )
+}

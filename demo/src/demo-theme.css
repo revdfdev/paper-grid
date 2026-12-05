@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+@plugin 'daisyui' {
+  themes: false;
+}
+
+/* A host app's own theme (values copied from meizohrms's index.css), kept
+   here only to demonstrate that PaperGrid re-skins via the shared daisyUI
+   CSS variable cascade — it does not ship with the library itself. */
+@plugin "daisyui/theme" {
+  name: "meizo-dark";
+  default: false;
+  prefersdark: false;
+  color-scheme: dark;
+
+  --color-base-100: #061a2b;
+  --color-base-200: #0b253c;
+  --color-base-300: #143755;
+  --color-base-content: #fdfbf7;
+
+  --color-primary: #fde047;
+  --color-primary-content: #061a2b;
+  --color-secondary: #fef08a;
+  --color-secondary-content: #061a2b;
+  --color-accent: #eab308;
+  --color-accent-content: #061a2b;
+
+  --color-neutral: #0d2b45;
+  --color-neutral-content: #fdfbf7;
+
+  --color-info: #38bdf8;
+  --color-info-content: #061a2b;
+  --color-success: #10b981;
+  --color-success-content: #061a2b;
+  --color-warning: #f59e0b;
+  --color-warning-content: #061a2b;
+  --color-error: #ef4444;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 0.75rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+}
