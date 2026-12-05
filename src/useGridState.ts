@@ -30,6 +30,7 @@ export interface UseGridStateOptions<T> {
   rowSelection: RowSelectionMode
   pageSizeOptions: number[]
   defaultPageSize: number
+  defaultDensity: Density
   sheets?: SheetDef[]
   activeSheet?: string
   onSheetChange?: (sheetId: string) => void
@@ -41,8 +42,17 @@ export interface UseGridStateOptions<T> {
 }
 
 export function useGridState<T>(options: UseGridStateOptions<T>) {
-  const { columns, rows, dataSource, getRowId, rowSelection, defaultPageSize, activeSheet, initialPreferences } =
-    options
+  const {
+    columns,
+    rows,
+    dataSource,
+    getRowId,
+    rowSelection,
+    defaultPageSize,
+    defaultDensity,
+    activeSheet,
+    initialPreferences,
+  } = options
 
   const [columnOrder, setColumnOrder] = useState<string[]>(
     () => initialPreferences?.columnOrder ?? columns.map((c) => c.columnId),
@@ -58,7 +68,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(defaultPageSize)
-  const [density, setDensity] = useState<Density>(initialPreferences?.density ?? 'comfortable')
+  const [density, setDensity] = useState<Density>(initialPreferences?.density ?? defaultDensity)
   const [selectedRowIds, setSelectedRowIds] = useState<Set<RowId>>(() => new Set())
 
   const [serverItems, setServerItems] = useState<T[]>([])
@@ -74,7 +84,8 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   const orderedColumns = useMemo(() => {
     const byId = new Map(columns.map((c) => [c.columnId, c]))
-    return columnOrder
+    const unordered = columns.filter((c) => !columnOrder.includes(c.columnId)).map((c) => c.columnId)
+    return [...columnOrder, ...unordered]
       .map((id) => byId.get(id))
       .filter((c): c is ColumnDef<T> => Boolean(c))
       .map((c) => {

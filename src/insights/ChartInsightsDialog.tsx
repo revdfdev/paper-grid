@@ -241,25 +241,27 @@ export function ChartInsightsDialog<T>({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-base-300 px-5 py-3">
-            {insights.destinations && insights.destinations.length > 0 ? (
-              <select
-                value={destinationId}
-                onChange={(event) => setDestinationId(event.target.value)}
-                className="select select-bordered select-sm"
-                aria-label="Save to"
-              >
-                {insights.destinations.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    Save to: {d.label}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-            <button type="button" onClick={handleSave} disabled={!query} className="btn btn-primary btn-sm">
-              Save
-            </button>
-          </div>
+          {insights.onSaveChart ? (
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-base-300 px-5 py-3">
+              {insights.destinations && insights.destinations.length > 0 ? (
+                <select
+                  value={destinationId}
+                  onChange={(event) => setDestinationId(event.target.value)}
+                  className="select select-bordered select-sm"
+                  aria-label="Save to"
+                >
+                  {insights.destinations.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      Save to: {d.label}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <button type="button" onClick={handleSave} disabled={!query} className="btn btn-primary btn-sm">
+                Save
+              </button>
+            </div>
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

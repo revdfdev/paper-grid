@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- The `density` prop now sets the starting density; it was ignored before.
+- A column missing from saved `columnOrder` (added later, or shown only to
+  some users) now appears at the end instead of disappearing.
+- The insights dialog shows Save only when `onSaveChart` is provided.
+
 ## 0.1.1
 
 Fixes from the MeizoOGrid UX audit (2026-12-05).
