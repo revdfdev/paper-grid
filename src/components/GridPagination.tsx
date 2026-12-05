@@ -18,6 +18,8 @@ export function GridPagination({
   onPageSizeChange: (pageSize: number) => void
   statusSlot?: ReactNode
 }) {
+  if (totalCount === 0) return null
+
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize))
   const start = totalCount === 0 ? 0 : (page - 1) * pageSize + 1
   const end = Math.min(totalCount, page * pageSize)
@@ -32,6 +34,7 @@ export function GridPagination({
             value={pageSize}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
             aria-label="Rows per page"
+            data-testid="paper-grid-page-size"
             className="select select-bordered select-xs"
           >
             {pageSizeOptions.map((size) => (

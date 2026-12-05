@@ -11,7 +11,7 @@ function filterChipLabel<T>(column: ColumnDef<T>, value: FilterValue): string {
   return `${column.name}: "${value}"`
 }
 
-function isFilterActive(value: FilterValue | undefined): boolean {
+export function isFilterActive(value: FilterValue | undefined): boolean {
   if (value === undefined) return false
   return Array.isArray(value) ? value.length > 0 : value.trim().length > 0
 }

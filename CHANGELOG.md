@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.1
+
+Fixes from the MeizoOGrid UX audit (2026-12-05).
+
+- The grid card no longer collapses when its parent has a fixed height; the
+  page scrolls instead.
+- `RowAction.tone: 'destructive'` renders a rail action in the error color
+  (e.g. Delete).
+- Empty state: `emptyAction` shows a next step (e.g. "New party") when there
+  are no rows. When search or filters hide every row, the grid says so and
+  offers "Clear search and filters".
+- Pagination is hidden when there are no rows.
+- The rows-per-page select has `data-testid="paper-grid-page-size"`.
+
 ## 0.1.0
 
 Initial release.

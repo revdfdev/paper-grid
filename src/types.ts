@@ -71,6 +71,7 @@ export interface RowAction<T> {
   icon: ReactNode
   onClick: (selectedRows: T[]) => void
   disabled?: (selectedRows: T[]) => boolean
+  tone?: 'destructive'
 }
 
 export interface SheetDef {
@@ -152,6 +153,8 @@ export interface PaperGridProps<T> {
   error?: unknown
   onRetry?: () => void
   emptyMessage?: string
+  /** Next step shown under `emptyMessage` when there are no rows at all (e.g. a "New party" button). */
+  emptyAction?: ReactNode
 
   /** Page-header slots, rendered above the toolbar when provided — optional, additive. */
   title?: string

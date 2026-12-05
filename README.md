@@ -81,7 +81,7 @@ swap one for the other without changing column config.
   rowSelection="multi"
   rowActions={[
     { id: 'edit', label: 'Edit', icon: <EditIcon />, disabled: (sel) => sel.length !== 1, onClick: (sel) => openEditor(sel[0]) },
-    { id: 'delete', label: 'Delete', icon: <TrashIcon />, disabled: (sel) => sel.length === 0, onClick: (sel) => deleteRows(sel) },
+    { id: 'delete', label: 'Delete', icon: <TrashIcon />, tone: 'destructive', disabled: (sel) => sel.length === 0, onClick: (sel) => deleteRows(sel) },
   ]}
   columnChooser
   insights={{ onSaveChart: (config, destinationId) => saveWidget(config, destinationId) }}
@@ -91,12 +91,20 @@ swap one for the other without changing column config.
 - `rowActions` renders a left-edge icon rail, one button per action, each
   receiving the currently selected rows. `disabled` gates an action on
   selection count (edit needs exactly one row; delete needs at least one).
+  `tone: 'destructive'` renders it in the error color.
 - `columnChooser` and `insights` render their triggers as icon buttons on a
   right-edge rail instead of toolbar buttons — both rails live inside the
   same card as the table (a hairline divider separates them), not floating
   outside it.
 - Both rails are omitted entirely when their inputs are omitted — no empty
   chrome.
+
+### Empty states
+
+`emptyMessage` plus an optional `emptyAction` (e.g. a "New party" button) show
+when there are no rows. When search or filters hide every row, the grid says
+so instead and offers "Clear search and filters". Pagination is hidden while
+there are no rows.
 
 ### Pinned columns are opaque by design
 

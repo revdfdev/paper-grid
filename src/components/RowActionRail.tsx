@@ -20,7 +20,12 @@ export function RowActionRail<T>({
               onClick={() => action.onClick(selectedRows)}
               disabled={disabled}
               aria-label={action.label}
-              className="flex size-9 items-center justify-center rounded-md text-base-content/50 transition-colors hover:bg-base-200 hover:text-base-content disabled:pointer-events-none disabled:opacity-30"
+              className={[
+                'flex size-9 items-center justify-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-30',
+                action.tone === 'destructive'
+                  ? 'text-error/80 hover:bg-error/10 hover:text-error'
+                  : 'text-base-content/50 hover:bg-base-200 hover:text-base-content',
+              ].join(' ')}
             >
               {action.icon}
             </button>

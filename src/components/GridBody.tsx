@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { ColumnDef, CellPosition, Density, RowId, RowSelectionMode } from '../types.js'
 import { AlertTriangle } from './icons.js'
 
@@ -21,6 +22,9 @@ export function GridBody<T>({
   error,
   onRetry,
   emptyMessage,
+  emptyAction,
+  isFiltered,
+  onClearFilters,
   showRowNumbers,
   startIndex,
   rowSelection,
@@ -41,6 +45,9 @@ export function GridBody<T>({
   error: unknown
   onRetry?: () => void
   emptyMessage: string
+  emptyAction?: ReactNode
+  isFiltered: boolean
+  onClearFilters: () => void
   showRowNumbers: boolean
   startIndex: number
   rowSelection: RowSelectionMode
@@ -93,7 +100,16 @@ export function GridBody<T>({
       <tbody>
         <tr>
           <td colSpan={colSpan} className="p-8 text-center text-sm text-base-content/60">
-            {emptyMessage}
+            <div className="flex flex-col items-center gap-3">
+              <span>{isFiltered ? 'No records match your search or filters.' : emptyMessage}</span>
+              {isFiltered ? (
+                <button type="button" onClick={onClearFilters} className="btn btn-outline btn-xs">
+                  Clear search and filters
+                </button>
+              ) : (
+                emptyAction
+              )}
+            </div>
           </td>
         </tr>
       </tbody>

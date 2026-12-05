@@ -5,7 +5,7 @@ import { GridHeader } from './components/GridHeader.js'
 import { GridPagination } from './components/GridPagination.js'
 import { GridRail } from './components/GridRail.js'
 import { GridStatusBar } from './components/GridStatusBar.js'
-import { GridToolbar } from './components/GridToolbar.js'
+import { GridToolbar, isFilterActive } from './components/GridToolbar.js'
 import { RowActionRail } from './components/RowActionRail.js'
 import { SheetTabs } from './components/SheetTabs.js'
 import type { AggregateQuery } from './charts/types.js'
@@ -47,6 +47,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
     error,
     onRetry,
     emptyMessage = 'No records found.',
+    emptyAction,
     title,
     description,
     actions,
@@ -108,6 +109,8 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
   }
 
   const hasHeader = Boolean(title || description || actions)
+  const isFiltered =
+    state.search.trim().length > 0 || Object.values(state.filters).some((value) => isFilterActive(value))
 
   const dndSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
   const handleColumnDragEnd = (event: DragEndEvent) => {
@@ -129,7 +132,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
 
       <div
         className={[
-          'flex items-stretch overflow-hidden',
+          'flex shrink-0 items-stretch overflow-hidden',
           framed ? 'rounded-2xl border border-base-300' : '',
         ].join(' ')}
       >
@@ -186,6 +189,9 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
                   error={state.error}
                   onRetry={onRetry ?? (dataSource ? state.api.refreshData : undefined)}
                   emptyMessage={emptyMessage}
+                  emptyAction={emptyAction}
+                  isFiltered={isFiltered}
+                  onClearFilters={state.clearAllFilters}
                   showRowNumbers={showRowNumbers}
                   startIndex={startIndex}
                   rowSelection={rowSelection}
