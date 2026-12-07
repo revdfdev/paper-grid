@@ -193,3 +193,47 @@ describe('footer on error', () => {
     expect(screen.queryByText('42 vouchers')).toBeNull()
   })
 })
+
+describe('changes the parent refuses', () => {
+  // Separate user events run in separate tasks; this lets the one before finish first.
+  const nextEvent = () => act(async () => {})
+
+  it('does not carry a refused selection into the next one', async () => {
+    const onSelectionChange = vi.fn()
+    // The parent allows one selected row and ignores every change after that.
+    render(grid({ rowSelection: 'multi', selectedRowIds: [1], onSelectionChange }))
+    const rowBoxes = screen.getAllByLabelText('Select row')
+
+    fireEvent.click(rowBoxes[1])
+    await nextEvent()
+    fireEvent.click(rowBoxes[2])
+
+    expect(onSelectionChange).toHaveBeenLastCalledWith([1, 3], expect.any(Array))
+  })
+
+  it('does not carry a refused filter into the next one', async () => {
+    interface Coded extends Row {
+      code: string
+    }
+    const coded: ColumnDef<Coded>[] = [
+      { columnId: 'name', name: 'Name', filter: { type: 'text' }, render: (r) => r.name },
+      { columnId: 'code', name: 'Code', filter: { type: 'text' }, render: (r) => r.code },
+    ]
+    const onFiltersChange = vi.fn()
+    render(
+      <PaperGrid<Coded>
+        columns={coded}
+        rows={makeRows(3).map((r) => ({ ...r, code: `C${r.id}` }))}
+        getRowId={(r) => r.id}
+        filters={{}}
+        onFiltersChange={onFiltersChange}
+      />,
+    )
+
+    fireEvent.change(screen.getByPlaceholderText('Filter Name'), { target: { value: 'a' } })
+    await nextEvent()
+    fireEvent.change(screen.getByPlaceholderText('Filter Code'), { target: { value: 'b' } })
+
+    expect(onFiltersChange).toHaveBeenLastCalledWith({ code: 'b' })
+  })
+})

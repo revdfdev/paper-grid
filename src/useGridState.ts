@@ -99,14 +99,11 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     [controlledSelectedRowIds, internalSelectedRowIds],
   )
 
-  // Latest filters and selection, so several changes in one event build on each other in both
-  // controlled and uncontrolled mode. Handlers write them as they change; committed renders sync them.
-  const filtersRef = useRef(filters)
-  const selectionRef = useRef(selectedRowIds)
-  useEffect(() => {
-    filtersRef.current = filters
-    selectionRef.current = selectedRowIds
-  }, [filters, selectedRowIds])
+  // Changes made earlier in the same event, so several changes in one event build on each other
+  // before React re-renders. Cleared once the event's handlers finish: after that the props (or
+  // internal state) are the truth, including when a controlled parent refused the change.
+  const pendingFiltersRef = useRef<Record<string, FilterValue> | null>(null)
+  const pendingSelectionRef = useRef<Set<RowId> | null>(null)
 
   const setPage = useCallback(
     (next: number) => {
@@ -164,12 +161,12 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   const updateFilters = useCallback(
     (updater: (current: Record<string, FilterValue>) => Record<string, FilterValue>) => {
-      const next = updater(filtersRef.current)
-      filtersRef.current = next
+      const next = updater(pendingFiltersRef.current ?? filters)
+      holdForEvent(pendingFiltersRef, next)
       if (controlledFilters === undefined) setInternalFilters(next)
       onFiltersChange?.(next)
     },
-    [controlledFilters, onFiltersChange],
+    [filters, controlledFilters, onFiltersChange],
   )
 
   const [serverItems, setServerItems] = useState<T[]>([])
@@ -384,7 +381,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   const setSelection = useCallback(
     (next: Set<RowId>) => {
-      selectionRef.current = next
+      holdForEvent(pendingSelectionRef, next)
       const selectedRows = rowsForSelection(next)
       selectedRowCacheRef.current = new Map(selectedRows.map((row) => [getRowId(row), row]))
       if (controlledSelectedRowIds === undefined) setInternalSelectedRowIds(next)
@@ -397,15 +394,15 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   useEffect(() => {
     if (dataSource || !rows || options.propIsLoading) return
     const present = new Set(rows.map(getRowId))
-    const current = Array.from(selectionRef.current)
+    const current = Array.from(selectedRowIds)
     if (current.every((id) => present.has(id))) return
     setSelection(new Set(current.filter((id) => present.has(id))))
-  }, [dataSource, rows, options.propIsLoading, getRowId, setSelection])
+  }, [dataSource, rows, options.propIsLoading, getRowId, setSelection, selectedRowIds])
 
   const toggleRowSelected = useCallback(
     (rowId: RowId) => {
       if (rowSelection === 'none') return
-      const current = selectionRef.current
+      const current = pendingSelectionRef.current ?? selectedRowIds
       const next =
         rowSelection === 'single'
           ? current.has(rowId)
@@ -418,7 +415,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
       }
       setSelection(next)
     },
-    [rowSelection, setSelection],
+    [rowSelection, setSelection, selectedRowIds],
   )
 
   const clearSelection = useCallback(() => setSelection(new Set()), [setSelection])
@@ -468,4 +465,11 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     error,
     api,
   }
+}
+
+function holdForEvent<V>(ref: { current: V | null }, value: V) {
+  ref.current = value
+  queueMicrotask(() => {
+    ref.current = null
+  })
 }
