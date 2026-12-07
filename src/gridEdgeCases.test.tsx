@@ -270,3 +270,19 @@ describe('client mode before the data is there', () => {
     expect(onSelectionChange).toHaveBeenLastCalledWith([], [])
   })
 })
+
+describe('server page past the end that cannot move', () => {
+  it('drops the old rows and total when the parent keeps the page', async () => {
+    const first = vi.fn().mockResolvedValue({ items: makeRows(10, 91), totalCount: 100 })
+    const afterDelete = vi.fn().mockResolvedValue({ items: [], totalCount: 30 })
+    const props = { columns, getRowId: (r: Row) => r.id, page: 10 }
+    const { rerender } = render(<PaperGrid<Row> {...props} dataSource={{ fetchPage: first }} />)
+    await screen.findByText('Row 91')
+
+    rerender(<PaperGrid<Row> {...props} dataSource={{ fetchPage: afterDelete }} />)
+    await waitFor(() => expect(afterDelete).toHaveBeenCalled())
+
+    await waitFor(() => expect(screen.queryByText('Row 91')).toBeNull())
+    expect(screen.queryByText(/of 100/)).toBeNull()
+  })
+})

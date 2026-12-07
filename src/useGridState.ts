@@ -214,14 +214,12 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
       .fetchPage({ page, pageSize, sort, filters, search, sheet: activeSheet })
       .then((result) => {
         if (requestId !== requestIdRef.current) return
-        const lastPage = Math.max(1, Math.ceil(result.totalCount / pageSize))
-        if (result.items.length === 0 && page > lastPage) {
-          setPage(lastPage)
-          return
-        }
         setServerItems(result.items)
         setServerTotal(result.totalCount)
         setServerStart((page - 1) * pageSize)
+        // Rows were removed on the server. The response is shown even if the parent keeps the page.
+        const lastPage = Math.max(1, Math.ceil(result.totalCount / pageSize))
+        if (result.items.length === 0 && page > lastPage) setPage(lastPage)
       })
       .catch((err: unknown) => {
         if (requestId !== requestIdRef.current) return
