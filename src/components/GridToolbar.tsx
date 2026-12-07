@@ -27,6 +27,7 @@ export function GridToolbar<T>({
   onClearFilter,
   onClearAllFilters,
   globalFilters,
+  toolbar,
 }: {
   searchable: boolean
   search: string
@@ -38,6 +39,7 @@ export function GridToolbar<T>({
   onClearFilter: (columnId: string) => void
   onClearAllFilters: () => void
   globalFilters?: ReactNode
+  toolbar?: ReactNode
 }) {
   const activeFilterColumns = columns.filter((c) => isFilterActive(filters[c.columnId]))
   const hasActiveFilters = activeFilterColumns.length > 0 || search.trim().length > 0
@@ -63,6 +65,7 @@ export function GridToolbar<T>({
         </div>
 
         <div className="flex items-center gap-2">
+          {toolbar}
           <select
             value={density}
             onChange={(event) => onDensityChange(event.target.value as Density)}

@@ -5,10 +5,12 @@ export function SheetTabs({
   sheets,
   activeSheet,
   onSheetChange,
+  onSheetAdd,
 }: {
   sheets: SheetDef[]
   activeSheet?: string
   onSheetChange?: (sheetId: string) => void
+  onSheetAdd?: () => void
 }) {
   if (sheets.length === 0) return null
 
@@ -35,6 +37,16 @@ export function SheetTabs({
           </button>
         )
       })}
+      {onSheetAdd ? (
+        <button
+          type="button"
+          onClick={onSheetAdd}
+          aria-label="Add sheet"
+          className="flex size-6 items-center justify-center rounded-full text-sm font-medium text-base-content/60 hover:bg-base-200 hover:text-base-content"
+        >
+          +
+        </button>
+      ) : null}
     </div>
   )
 }

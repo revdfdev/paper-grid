@@ -140,6 +140,16 @@ export interface PaperGridProps<T> {
 
   pageSizeOptions?: number[]
   defaultPageSize?: number
+  page?: number
+  onPageChange?: (page: number) => void
+  pageSize?: number
+  onPageSizeChange?: (pageSize: number) => void
+
+  filters?: Record<string, FilterValue>
+  onFiltersChange?: (filters: Record<string, FilterValue>) => void
+
+  selectedRowIds?: RowId[]
+  onSelectionChange?: (rowIds: RowId[], selectedRows: T[]) => void
 
   entityLabelPlural?: string
   density?: Density
@@ -147,6 +157,9 @@ export interface PaperGridProps<T> {
   sheets?: SheetDef[]
   activeSheet?: string
   onSheetChange?: (sheetId: string) => void
+  onSheetAdd?: () => void
+
+  toolbar?: ReactNode
 
   isLoading?: boolean
   isError?: boolean

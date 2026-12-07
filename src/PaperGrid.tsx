@@ -38,11 +38,21 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
     searchable = true,
     pageSizeOptions = [10, 25, 50, 100],
     defaultPageSize = 10,
+    page: controlledPage,
+    onPageChange,
+    pageSize: controlledPageSize,
+    onPageSizeChange,
+    filters: controlledFilters,
+    onFiltersChange,
+    selectedRowIds: controlledSelectedRowIds,
+    onSelectionChange,
     entityLabelPlural,
     density = 'comfortable',
     sheets,
     activeSheet,
     onSheetChange,
+    onSheetAdd,
+    toolbar,
     isLoading,
     isError,
     error,
@@ -72,6 +82,14 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
     rowSelection,
     pageSizeOptions,
     defaultPageSize,
+    controlledPage,
+    onPageChange,
+    controlledPageSize,
+    onPageSizeChange,
+    controlledFilters,
+    onFiltersChange,
+    controlledSelectedRowIds,
+    onSelectionChange,
     defaultDensity: density,
     sheets,
     activeSheet,
@@ -147,7 +165,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {sheets && sheets.length > 0 ? (
             <div className="border-b border-base-300 bg-base-100 px-3 py-2">
-              <SheetTabs sheets={sheets} activeSheet={activeSheet} onSheetChange={onSheetChange} />
+              <SheetTabs sheets={sheets} activeSheet={activeSheet} onSheetChange={onSheetChange} onSheetAdd={onSheetAdd} />
             </div>
           ) : null}
 
@@ -162,6 +180,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
             onClearFilter={state.clearFilter}
             onClearAllFilters={state.clearAllFilters}
             globalFilters={globalFilters}
+            toolbar={toolbar}
           />
 
           <div className="overflow-x-auto">

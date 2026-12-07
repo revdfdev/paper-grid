@@ -30,6 +30,14 @@ export interface UseGridStateOptions<T> {
   rowSelection: RowSelectionMode
   pageSizeOptions: number[]
   defaultPageSize: number
+  controlledPage?: number
+  onPageChange?: (page: number) => void
+  controlledPageSize?: number
+  onPageSizeChange?: (pageSize: number) => void
+  controlledFilters?: Record<string, FilterValue>
+  onFiltersChange?: (filters: Record<string, FilterValue>) => void
+  controlledSelectedRowIds?: RowId[]
+  onSelectionChange?: (rowIds: RowId[], selectedRows: T[]) => void
   defaultDensity: Density
   sheets?: SheetDef[]
   activeSheet?: string
@@ -49,6 +57,14 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     getRowId,
     rowSelection,
     defaultPageSize,
+    controlledPage,
+    onPageChange,
+    controlledPageSize,
+    onPageSizeChange,
+    controlledFilters,
+    onFiltersChange,
+    controlledSelectedRowIds,
+    onSelectionChange,
     defaultDensity,
     activeSheet,
     initialPreferences,
@@ -64,22 +80,61 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     () => initialPreferences?.columns ?? {},
   )
   const [sort, setSort] = useState<SortState | null>(null)
-  const [filters, setFilters] = useState<Record<string, FilterValue>>({})
+  const [internalFilters, setInternalFilters] = useState<Record<string, FilterValue>>({})
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(defaultPageSize)
+  const [internalPage, setInternalPage] = useState(1)
+  const [internalPageSize, setInternalPageSize] = useState(defaultPageSize)
   const [density, setDensity] = useState<Density>(initialPreferences?.density ?? defaultDensity)
-  const [selectedRowIds, setSelectedRowIds] = useState<Set<RowId>>(() => new Set())
+  const [internalSelectedRowIds, setInternalSelectedRowIds] = useState<Set<RowId>>(() => new Set())
+
+  const filters = controlledFilters ?? internalFilters
+  const page = controlledPage ?? internalPage
+  const pageSize = controlledPageSize ?? internalPageSize
+  const selectedRowIds = useMemo(
+    () => (controlledSelectedRowIds ? new Set(controlledSelectedRowIds) : internalSelectedRowIds),
+    [controlledSelectedRowIds, internalSelectedRowIds],
+  )
+
+  const setPage = useCallback(
+    (next: number) => {
+      if (controlledPage === undefined) setInternalPage(next)
+      onPageChange?.(next)
+    },
+    [controlledPage, onPageChange],
+  )
+
+  const setPageSize = useCallback(
+    (next: number) => {
+      if (controlledPageSize === undefined) setInternalPageSize(next)
+      onPageSizeChange?.(next)
+    },
+    [controlledPageSize, onPageSizeChange],
+  )
+
+  const updateFilters = useCallback(
+    (updater: (current: Record<string, FilterValue>) => Record<string, FilterValue>) => {
+      const next = updater(filters)
+      if (controlledFilters === undefined) setInternalFilters(next)
+      onFiltersChange?.(next)
+    },
+    [controlledFilters, filters, onFiltersChange],
+  )
 
   const [serverItems, setServerItems] = useState<T[]>([])
   const [serverTotal, setServerTotal] = useState(0)
   const [serverLoading, setServerLoading] = useState(false)
   const [serverError, setServerError] = useState<unknown>(null)
   const requestIdRef = useRef(0)
+  const mountedRef = useRef(false)
 
   // Any change that should move the server/client view back to page 1.
   useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      return
+    }
     setPage(1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sort, filters, search, activeSheet, pageSize])
 
   const orderedColumns = useMemo(() => {
@@ -192,22 +247,28 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     [],
   )
 
-  const setFilter = useCallback((columnId: string, value: FilterValue) => {
-    setFilters((current) => ({ ...current, [columnId]: value }))
-  }, [])
+  const setFilter = useCallback(
+    (columnId: string, value: FilterValue) => {
+      updateFilters((current) => ({ ...current, [columnId]: value }))
+    },
+    [updateFilters],
+  )
 
-  const clearFilter = useCallback((columnId: string) => {
-    setFilters((current) => {
-      const next = { ...current }
-      delete next[columnId]
-      return next
-    })
-  }, [])
+  const clearFilter = useCallback(
+    (columnId: string) => {
+      updateFilters((current) => {
+        const next = { ...current }
+        delete next[columnId]
+        return next
+      })
+    },
+    [updateFilters],
+  )
 
   const clearAllFilters = useCallback(() => {
-    setFilters({})
+    updateFilters(() => ({}))
     setSearch('')
-  }, [])
+  }, [updateFilters])
 
   const toggleColumnVisible = useCallback((columnId: string) => {
     setHiddenColumnIds((current) => {
@@ -230,21 +291,39 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     })
   }, [])
 
+  const updateSelection = useCallback(
+    (next: Set<RowId>) => {
+      if (controlledSelectedRowIds === undefined) setInternalSelectedRowIds(next)
+      if (onSelectionChange) {
+        const source = dataSource ? serverItems : rows ?? []
+        onSelectionChange(
+          Array.from(next),
+          source.filter((row) => next.has(getRowId(row))),
+        )
+      }
+    },
+    [controlledSelectedRowIds, onSelectionChange, dataSource, serverItems, rows, getRowId],
+  )
+
   const toggleRowSelected = useCallback(
     (rowId: RowId) => {
       if (rowSelection === 'none') return
-      setSelectedRowIds((current) => {
-        if (rowSelection === 'single') return current.has(rowId) ? new Set() : new Set([rowId])
-        const next = new Set(current)
+      const next =
+        rowSelection === 'single'
+          ? selectedRowIds.has(rowId)
+            ? new Set<RowId>()
+            : new Set<RowId>([rowId])
+          : new Set(selectedRowIds)
+      if (rowSelection !== 'single') {
         if (next.has(rowId)) next.delete(rowId)
         else next.add(rowId)
-        return next
-      })
+      }
+      updateSelection(next)
     },
-    [rowSelection],
+    [rowSelection, selectedRowIds, updateSelection],
   )
 
-  const clearSelection = useCallback(() => setSelectedRowIds(new Set()), [])
+  const clearSelection = useCallback(() => updateSelection(new Set()), [updateSelection])
 
   const api = useMemo<PaperGridApi<T>>(
     () => ({
