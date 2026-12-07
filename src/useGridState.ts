@@ -417,13 +417,21 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   )
 
   // Client mode: rows that left `rows` (deleted, filtered out by the parent) leave the selection.
+  // Runs only when the row ids change, so a selection of a row that is not there yet survives, and
+  // a parent re-render (new rows or selectedRowIds array, new callbacks) cannot loop through it.
+  const rowIdsKey = rows && clientRowsReady ? JSON.stringify(rows.map(getRowId)) : null
+  const latestSelectionRef = useRef({ selectedRowIds, setSelection })
   useEffect(() => {
-    if (!rows || !clientRowsReady) return
-    const present = new Set(rows.map(getRowId))
-    const current = Array.from(selectedRowIds)
+    latestSelectionRef.current = { selectedRowIds, setSelection }
+  })
+  useEffect(() => {
+    if (rowIdsKey === null) return
+    const present = new Set<RowId>(JSON.parse(rowIdsKey))
+    const { selectedRowIds: selected, setSelection: select } = latestSelectionRef.current
+    const current = Array.from(selected)
     if (current.every((id) => present.has(id))) return
-    setSelection(new Set(current.filter((id) => present.has(id))))
-  }, [rows, clientRowsReady, getRowId, setSelection, selectedRowIds])
+    select(new Set(current.filter((id) => present.has(id))))
+  }, [rowIdsKey])
 
   const toggleRowSelected = useCallback(
     (rowId: RowId) => {

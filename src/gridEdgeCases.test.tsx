@@ -452,3 +452,33 @@ describe('footer range past the last page', () => {
     expect(screen.queryByText(/91-30/)).toBeNull()
   })
 })
+
+describe('client selection pruning runs when rows change', () => {
+  it('keeps a selected id the rows do not have yet', () => {
+    const onSelectionChange = vi.fn()
+    const props = { rowSelection: 'multi' as const, rows: makeRows(3), onSelectionChange }
+    const { rerender } = render(grid({ ...props, selectedRowIds: [1] }))
+    rerender(grid({ ...props, selectedRowIds: [1, 99] }))
+
+    expect(onSelectionChange).not.toHaveBeenCalled()
+  })
+
+  it('does not loop when the parent keeps a stale id in a new array each render', () => {
+    const onSelectionChange = vi.fn()
+    function Parent() {
+      const [renders, setRenders] = useState(0)
+      return grid({
+        rowSelection: 'multi',
+        rows: makeRows(3),
+        selectedRowIds: [1, 99].slice(),
+        onSelectionChange: (ids) => {
+          onSelectionChange(ids)
+          if (renders < 50) setRenders((n) => n + 1)
+        },
+      })
+    }
+    render(<Parent />)
+
+    expect(onSelectionChange.mock.calls.length).toBeLessThanOrEqual(1)
+  })
+})
