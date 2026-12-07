@@ -1,6 +1,9 @@
 @import 'tailwindcss';
+/* Compile the grid's classes in this build, so one stylesheet orders them all. */
+@source '../node_modules/@revdfdev/paper-grid/dist/index.js';
 @plugin 'daisyui' {
-  themes: false;
+  /* The default themes the grid's style.css used to bring in. */
+  themes: light --default, dark --prefersdark;
 }
 
 /* A host app's own theme (values copied from meizohrms's index.css), kept

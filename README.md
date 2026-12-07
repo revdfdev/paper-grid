@@ -24,17 +24,31 @@ fought out of someone else's defaults.
 npm install @revdfdev/paper-grid
 ```
 
-```tsx
-import { PaperGrid } from '@revdfdev/paper-grid'
-import '@revdfdev/paper-grid/style.css'
+Your app needs Tailwind CSS 4 + DaisyUI 5 for its theme tokens
+(`bg-base-100`, `text-primary`, etc.). Let your Tailwind build compile the
+grid's classes too, by adding an `@source` line to your main CSS file (the path
+is relative to that file):
+
+```css
+@import 'tailwindcss';
+@source '../node_modules/@revdfdev/paper-grid/dist/index.js';
+@plugin 'daisyui';
 ```
 
-Your app needs Tailwind CSS + DaisyUI set up for its own theme tokens
-(`bg-base-100`, `text-primary`, etc.) — PaperGrid's own compiled stylesheet
-supplies the utility classes it uses internally, but the actual colors still
-come from whichever DaisyUI theme (`data-theme`) your app has active. See
-[Theming](#theming) below — there's one gotcha worth knowing before you wire
-up a theme switcher.
+```tsx
+import { PaperGrid } from '@revdfdev/paper-grid'
+```
+
+Don't also import `@revdfdev/paper-grid/style.css` in a Tailwind app. Two
+Tailwind stylesheets order their rules separately, so your app's `flex-col`
+can override the grid's `sm:flex-row` and break its layout on wide screens.
+`style.css` is for apps without their own Tailwind build. It also brings in
+daisyUI's default `light` and `dark` themes; without it, enable the themes you
+use in your own `@plugin 'daisyui'` block.
+
+Colors come from whichever DaisyUI theme (`data-theme`) your app has active.
+See [Theming](#theming) below — there's one gotcha worth knowing before you
+wire up a theme switcher.
 
 ## Quick start
 

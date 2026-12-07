@@ -47,6 +47,13 @@
 - Server mode no longer fetches again when the parent re-renders with equal
   values (a new `filters` object or a new inline `onPageChange`). A new
   `dataSource` object still fetches again; create it once.
+- README: Tailwind apps should compile the grid's classes with
+  `@source '../node_modules/@revdfdev/paper-grid/dist/index.js'` instead of
+  importing `style.css`. With both, the app's own utilities (such as
+  `flex-col`) override the grid's `sm:` classes, which stacked the insights
+  dialog on wide screens. Without `style.css`, enable the daisyUI themes you
+  use (for example `light`) in your own daisyUI plugin. The demo now does
+  this.
 - Unit tests (`npm test`, Vitest).
 
 ## 0.2.0

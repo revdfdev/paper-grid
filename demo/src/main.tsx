@@ -1,4 +1,3 @@
-import '@revdfdev/paper-grid/style.css'
 import './demo-theme.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
