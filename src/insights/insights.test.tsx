@@ -121,4 +121,21 @@ describe('insights from rows', () => {
     expect(deriveAggregateFromRows(rows, priced, { metric: 'avg:mrp', groupBy: 'kind' }).buckets).toEqual([])
     expect(deriveAggregateFromRows(rows, priced, { metric: 'sum:mrp' }).buckets[0].value).toBe(0)
   })
+
+  it('labels bins of values that differ by almost nothing on engines that cap decimals at 20', () => {
+    // Older engines (Safari before ES2023) throw above 20 fraction digits.
+    const original = Number.prototype.toLocaleString
+    const capped = vi.spyOn(Number.prototype, 'toLocaleString').mockImplementation(function (
+      this: number,
+      locales?: Intl.LocalesArgument,
+      options?: Intl.NumberFormatOptions,
+    ) {
+      if ((options?.maximumFractionDigits ?? 0) > 20) throw new RangeError('maximumFractionDigits value is out of range.')
+      return original.call(this, locales, options)
+    })
+    const rows: Priced[] = [0, 1e-22].map((mrp, i) => ({ id: i, mrp, kind: 'a' }))
+
+    expect(() => deriveAggregateFromRows(rows, priced, { metric: 'distribution:mrp' })).not.toThrow()
+    capped.mockRestore()
+  })
 })
