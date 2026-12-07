@@ -340,3 +340,52 @@ describe('page size changed by the parent', () => {
     expect(onPageChange.mock.calls).toEqual([[1]])
   })
 })
+
+describe('server fetches that should not wait', () => {
+  const kinded: ColumnDef<Row>[] = [
+    ...columns,
+    { columnId: 'kind', name: 'Kind', filter: { type: 'multiSelect', options: [{ label: 'A', value: 'a' }] }, render: () => 'a' },
+  ]
+
+  async function loaded(filters: Record<string, string | string[]>) {
+    const fetchPage = vi.fn(() => Promise.resolve({ items: makeRows(3), totalCount: 3 }))
+    const props = { columns: kinded, getRowId: (r: Row) => r.id, dataSource: { fetchPage }, onFiltersChange: () => {} }
+    const view = render(<PaperGrid<Row> {...props} filters={filters} />)
+    await screen.findByText('Row 01')
+    fetchPage.mockClear()
+    return { fetchPage, rerender: (next: typeof filters) => view.rerender(<PaperGrid<Row> {...props} filters={next} />) }
+  }
+
+  it('fetches a checkbox filter change at once', async () => {
+    const { fetchPage, rerender } = await loaded({})
+    rerender({ kind: ['a'] })
+    await act(async () => {})
+
+    expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ filters: { kind: ['a'] } }))
+  })
+
+  it('fetches a cleared text filter at once', async () => {
+    const { fetchPage, rerender } = await loaded({ name: 'Row' })
+    rerender({})
+    await act(async () => {})
+
+    expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ filters: {} }))
+  })
+
+  it('ignores a page fetch that lands while search is waiting', async () => {
+    let finishPage2: (value: { items: Row[]; totalCount: number }) => void = () => {}
+    const fetchPage = vi.fn(({ page }: { page: number }) =>
+      page === 2
+        ? new Promise<{ items: Row[]; totalCount: number }>((resolve) => (finishPage2 = resolve))
+        : Promise.resolve({ items: makeRows(10), totalCount: 100 }),
+    )
+    render(<PaperGrid<Row> columns={columns} dataSource={{ fetchPage }} getRowId={(r) => r.id} />)
+    await screen.findByText('Row 01')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    fireEvent.change(screen.getByLabelText('Search rows'), { target: { value: 'Row' } })
+    await act(async () => finishPage2({ items: makeRows(10, 11), totalCount: 100 }))
+
+    expect(screen.queryByText('Row 11')).toBeNull()
+  })
+})

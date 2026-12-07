@@ -233,16 +233,25 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
       })
   }, [dataSource, page, pageSize, sort, filters, search, activeSheet, setPage])
 
-  // A search or filter change waits for typing to stop; any other change fetches at once.
-  const typedKey = JSON.stringify([search, filters])
-  const lastTypedKeyRef = useRef(typedKey)
+  // Typed text (search and text filters) waits for typing to stop; anything else, including
+  // clearing text, fetches at once. A fetch already in flight is stale once typing starts.
+  const typed: Record<string, string> = { '': search }
+  for (const [columnId, value] of Object.entries(filters)) {
+    if (typeof value === 'string') typed[columnId] = value
+  }
+  const typedKey = JSON.stringify(typed)
+  const lastTypedRef = useRef(typed)
   useEffect(() => {
     if (!dataSource) return
-    if (lastTypedKeyRef.current === typedKey) {
+    const previous = lastTypedRef.current
+    const current: Record<string, string> = JSON.parse(typedKey)
+    lastTypedRef.current = current
+    const typedText = Object.entries(current).some(([key, value]) => value !== '' && value !== previous[key])
+    if (!typedText) {
       runServerFetch()
       return
     }
-    lastTypedKeyRef.current = typedKey
+    requestIdRef.current += 1
     const timer = setTimeout(runServerFetch, TYPING_DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [dataSource, runServerFetch, typedKey])
