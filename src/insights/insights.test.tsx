@@ -54,4 +54,11 @@ describe('insights from rows', () => {
     expect(result.buckets.reduce((n, b) => n + b.value, 0)).toBe(5)
     expect(result.mean).toBe(720)
   })
+
+  it('gives every bin its own label when the values span less than one per bin', () => {
+    const rows: Priced[] = [1000, 1001, 1002, 1003].map((mrp, i) => ({ id: i, mrp, kind: 'a' }))
+    const keys = deriveAggregateFromRows(rows, priced, { metric: 'distribution:mrp' }).buckets.map((b) => b.key)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(keys[0]).toBe((1000).toLocaleString())
+  })
 })

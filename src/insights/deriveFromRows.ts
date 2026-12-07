@@ -56,8 +56,10 @@ export function deriveAggregateFromRows<T>(allRows: T[], columns: ColumnDef<T>[]
     const max = values.reduce((a, b) => Math.max(a, b))
     const binCount = 8
     const binWidth = (max - min) / binCount || 1
+    // Bins narrower than 1 need decimals, or neighbouring bins share a label.
+    const decimals = binWidth >= 1 ? 0 : Math.ceil(-Math.log10(binWidth))
     const buckets = Array.from({ length: binCount }, (_, i) => ({
-      key: `${Math.round(min + i * binWidth).toLocaleString()}`,
+      key: (min + i * binWidth).toLocaleString(undefined, { maximumFractionDigits: decimals }),
       value: 0,
     }))
     for (const v of values) {
