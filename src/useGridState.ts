@@ -119,13 +119,17 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     if (page !== 1) setPage(1)
   }, [page, setPage])
 
+  // The page size the grid's own picker already asked page 1 for, so the reset effect below does
+  // not ask again when that size arrives before the parent's new page.
+  const pageResetForSizeRef = useRef<number | null>(null)
   const setPageSize = useCallback(
     (next: number) => {
       if (controlledPageSize === undefined) setInternalPageSize(next)
       onPageSizeChange?.(next)
+      if (page !== 1) pageResetForSizeRef.current = next
       resetPage()
     },
-    [controlledPageSize, onPageSizeChange, resetPage],
+    [controlledPageSize, onPageSizeChange, page, resetPage],
   )
 
   const setSearch = useCallback(
@@ -159,6 +163,9 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     const previous = previousShownRef.current
     if (previous.sheet === activeSheet && previous.pageSize === pageSize) return
     previousShownRef.current = { sheet: activeSheet, pageSize }
+    const alreadyAsked = previous.sheet === activeSheet && pageResetForSizeRef.current === pageSize
+    pageResetForSizeRef.current = null
+    if (alreadyAsked) return
     if (controlledPage !== undefined && controlledPage !== 1) onPageChange?.(1)
   }, [activeSheet, pageSize, controlledPage, onPageChange])
 

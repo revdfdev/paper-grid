@@ -482,3 +482,29 @@ describe('client selection pruning runs when rows change', () => {
     expect(onSelectionChange.mock.calls.length).toBeLessThanOrEqual(1)
   })
 })
+
+describe('page size picker with a parent that applies the page later', () => {
+  it('asks for page 1 once', async () => {
+    const onPageChange = vi.fn()
+    function Parent() {
+      const [page, setPage] = useState(3)
+      const [pageSize, setPageSize] = useState(10)
+      return grid({
+        rows: makeRows(200),
+        page,
+        pageSize,
+        onPageChange: (p) => {
+          onPageChange(p)
+          // Like a router: the new page arrives after the current render.
+          setTimeout(() => setPage(p), 0)
+        },
+        onPageSizeChange: setPageSize,
+      })
+    }
+    render(<Parent />)
+    fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '50' } })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    expect(onPageChange.mock.calls).toEqual([[1]])
+  })
+})
