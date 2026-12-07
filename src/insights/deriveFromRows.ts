@@ -74,7 +74,10 @@ export function deriveAggregateFromRows<T>(allRows: T[], columns: ColumnDef<T>[]
   const reduceValues = (values: number[]) => (agg === 'avg' ? average(values) : sum(values))
 
   if (!query.groupBy) {
-    return { buckets: [{ key: field ?? 'value', value: reduceValues(numbersOf(rows)) }] }
+    const values = numbersOf(rows)
+    // An average of no numbers has no value; a sum or count of nothing is 0.
+    if (agg === 'avg' && values.length === 0) return { buckets: [] }
+    return { buckets: [{ key: field ?? 'value', value: reduceValues(values) }] }
   }
 
   const groupColumn = columnById.get(query.groupBy)

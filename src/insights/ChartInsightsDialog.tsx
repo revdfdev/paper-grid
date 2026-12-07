@@ -228,6 +228,10 @@ export function ChartInsightsDialog<T>({
                     Retry
                   </button>
                 </div>
+              ) : result && result.buckets.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center text-sm text-base-content/50">
+                  No values to show.
+                </div>
               ) : result ? (
                 <>
                   <h3 className="mb-3 text-sm font-semibold text-base-content">{title}</h3>

@@ -52,6 +52,15 @@ describe('insights dialog with no query to run', () => {
   })
 })
 
+describe('insights dialog with an empty result', () => {
+  it('says there is nothing to show instead of drawing a zero', async () => {
+    const runQuery = vi.fn().mockResolvedValue({ buckets: [] })
+    render(<ChartInsightsDialog open onOpenChange={() => {}} columns={columns} runQuery={runQuery} insights={{}} />)
+
+    expect(await screen.findByText('No values to show.')).toBeInTheDocument()
+  })
+})
+
 describe('insights from rows', () => {
   interface Priced {
     id: number
@@ -88,5 +97,15 @@ describe('insights from rows', () => {
     const keys = deriveAggregateFromRows(rows, priced, { metric: 'distribution:mrp' }).buckets.map((b) => b.key)
     expect(new Set(keys).size).toBe(keys.length)
     expect(keys[0]).toBe((1000).toLocaleString())
+  })
+
+  it('gives an average of no numbers no value, grouped or not', () => {
+    const rows: Priced[] = [
+      { id: 1, mrp: '', kind: 'a' },
+      { id: 2, mrp: null, kind: 'b' },
+    ]
+    expect(deriveAggregateFromRows(rows, priced, { metric: 'avg:mrp' }).buckets).toEqual([])
+    expect(deriveAggregateFromRows(rows, priced, { metric: 'avg:mrp', groupBy: 'kind' }).buckets).toEqual([])
+    expect(deriveAggregateFromRows(rows, priced, { metric: 'sum:mrp' }).buckets[0].value).toBe(0)
   })
 })
