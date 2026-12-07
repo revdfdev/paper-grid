@@ -389,3 +389,56 @@ describe('server fetches that should not wait', () => {
     expect(screen.queryByText('Row 11')).toBeNull()
   })
 })
+
+describe('server fetch on parent re-render', () => {
+  async function loaded() {
+    const fetchPage = vi.fn(() => Promise.resolve({ items: makeRows(3), totalCount: 3 }))
+    const dataSource = { fetchPage }
+    const view = (filters: Record<string, string>) => (
+      <PaperGrid<Row>
+        columns={columns}
+        getRowId={(r) => r.id}
+        dataSource={dataSource}
+        filters={{ ...filters }}
+        onFiltersChange={() => {}}
+        onPageChange={() => {}}
+      />
+    )
+    const { rerender } = render(view({}))
+    await screen.findByText('Row 01')
+    fetchPage.mockClear()
+    return { fetchPage, rerender: (filters: Record<string, string>) => rerender(view(filters)) }
+  }
+
+  it('does not fetch again for new but equal filters and callbacks', async () => {
+    const { fetchPage, rerender } = await loaded()
+    rerender({})
+    await act(async () => {})
+
+    expect(fetchPage).not.toHaveBeenCalled()
+  })
+
+  it('still fetches when the filters really change', async () => {
+    const { fetchPage, rerender } = await loaded()
+    rerender({ name: '' })
+    rerender({ name: 'Row' })
+
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ filters: { name: 'Row' } })))
+  })
+
+  it('does not fetch again for a new inline onPageChange alone', async () => {
+    const fetchPage = vi.fn(() => Promise.resolve({ items: makeRows(3), totalCount: 3 }))
+    const dataSource = { fetchPage }
+    const view = () => (
+      <PaperGrid<Row> columns={columns} getRowId={(r) => r.id} dataSource={dataSource} onPageChange={() => {}} />
+    )
+    const { rerender } = render(view())
+    await screen.findByText('Row 01')
+    fetchPage.mockClear()
+
+    rerender(view())
+    await act(async () => {})
+
+    expect(fetchPage).not.toHaveBeenCalled()
+  })
+})

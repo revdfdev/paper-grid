@@ -59,7 +59,9 @@ up a theme switcher.
 Client mode (`rows`) sorts, filters, and paginates in the browser. Server
 mode (`dataSource={{ fetchPage }}`) sends `{ page, pageSize, sort, filters,
 search, sheet }` to your backend and expects `{ items, totalCount }` back —
-swap one for the other without changing column config.
+swap one for the other without changing column config. A new `dataSource`
+object fetches again, so create it once (outside the component or with
+`useMemo`) and make a new one only when the backend data changed.
 
 In server mode the grid keeps rows selected on other pages, and it can't tell
 those from rows deleted on the backend. After deleting or changing rows, clear

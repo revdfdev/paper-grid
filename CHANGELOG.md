@@ -41,6 +41,9 @@
   and clearing text fetch at once.
 - While the grid shows an error, the footer (count, range and page controls)
   is hidden instead of showing the last good load's numbers.
+- Server mode no longer fetches again when the parent re-renders with equal
+  values (a new `filters` object or a new inline `onPageChange`). A new
+  `dataSource` object still fetches again; create it once.
 - Unit tests (`npm test`, Vitest).
 
 ## 0.2.0

@@ -5,6 +5,7 @@ import type {
   ColumnPreference,
   DataSource,
   Density,
+  FetchParams,
   FilterValue,
   GridPreferences,
   PaperGridApi,
@@ -207,21 +208,30 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columnOrder, hiddenColumnIds, density, columnPrefs])
 
+  // The request as a key, so a parent re-render with equal values (a new filters object, a new
+  // inline onPageChange) does not fetch again. A new dataSource still does: it means the backend changed.
+  const requestKey = JSON.stringify({ page, pageSize, sort, filters, search, sheet: activeSheet })
+  const setPageRef = useRef(setPage)
+  useEffect(() => {
+    setPageRef.current = setPage
+  }, [setPage])
+
   const runServerFetch = useCallback(() => {
     if (!dataSource) return
+    const params: FetchParams = JSON.parse(requestKey)
     const requestId = ++requestIdRef.current
     setServerLoading(true)
     setServerError(null)
     dataSource
-      .fetchPage({ page, pageSize, sort, filters, search, sheet: activeSheet })
+      .fetchPage(params)
       .then((result) => {
         if (requestId !== requestIdRef.current) return
         setServerItems(result.items)
         setServerTotal(result.totalCount)
-        setServerStart((page - 1) * pageSize)
+        setServerStart((params.page - 1) * params.pageSize)
         // Rows were removed on the server. The response is shown even if the parent keeps the page.
-        const lastPage = Math.max(1, Math.ceil(result.totalCount / pageSize))
-        if (result.items.length === 0 && page > lastPage) setPage(lastPage)
+        const lastPage = Math.max(1, Math.ceil(result.totalCount / params.pageSize))
+        if (result.items.length === 0 && params.page > lastPage) setPageRef.current(lastPage)
       })
       .catch((err: unknown) => {
         if (requestId !== requestIdRef.current) return
@@ -231,7 +241,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
         if (requestId !== requestIdRef.current) return
         setServerLoading(false)
       })
-  }, [dataSource, page, pageSize, sort, filters, search, activeSheet, setPage])
+  }, [dataSource, requestKey])
 
   // Typed text (search and text filters) waits for typing to stop; anything else, including
   // clearing text, fetches at once. A fetch already in flight is stale once typing starts.
