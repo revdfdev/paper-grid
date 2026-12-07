@@ -135,15 +135,16 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     [resetPage],
   )
 
-  // A new sheet, or new controlled filters from the parent, also starts at page 1. An uncontrolled
-  // page resets during render so the server fetch sees page 1 and runs once; a controlled page is
-  // told through onPageChange. Controlled filters with a controlled page are the parent's to reset.
+  // A new sheet, page size, or new controlled filters from the parent also starts at page 1. An
+  // uncontrolled page resets during render so the server fetch sees page 1 and runs once; a
+  // controlled page is told through onPageChange. Controlled filters with a controlled page are the
+  // parent's to reset.
   const filtersKey = controlledFilters === undefined ? '' : JSON.stringify(controlledFilters)
-  const [shownFor, setShownFor] = useState({ sheet: activeSheet, filtersKey, resets: 0 })
-  if (shownFor.sheet !== activeSheet || shownFor.filtersKey !== filtersKey) {
+  const [shownFor, setShownFor] = useState({ sheet: activeSheet, pageSize, filtersKey, resets: 0 })
+  if (shownFor.sheet !== activeSheet || shownFor.pageSize !== pageSize || shownFor.filtersKey !== filtersKey) {
     const reset = controlledPage === undefined && internalPage !== 1
     if (reset) setInternalPage(1)
-    setShownFor({ sheet: activeSheet, filtersKey, resets: shownFor.resets + (reset ? 1 : 0) })
+    setShownFor({ sheet: activeSheet, pageSize, filtersKey, resets: shownFor.resets + (reset ? 1 : 0) })
   }
   const notifiedResetsRef = useRef(0)
   useEffect(() => {
@@ -152,12 +153,13 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     onPageChange?.(1)
   }, [shownFor.resets, onPageChange])
 
-  const previousSheetRef = useRef(activeSheet)
+  const previousShownRef = useRef({ sheet: activeSheet, pageSize })
   useEffect(() => {
-    if (previousSheetRef.current === activeSheet) return
-    previousSheetRef.current = activeSheet
+    const previous = previousShownRef.current
+    if (previous.sheet === activeSheet && previous.pageSize === pageSize) return
+    previousShownRef.current = { sheet: activeSheet, pageSize }
     if (controlledPage !== undefined && controlledPage !== 1) onPageChange?.(1)
-  }, [activeSheet, controlledPage, onPageChange])
+  }, [activeSheet, pageSize, controlledPage, onPageChange])
 
   const updateFilters = useCallback(
     (updater: (current: Record<string, FilterValue>) => Record<string, FilterValue>) => {

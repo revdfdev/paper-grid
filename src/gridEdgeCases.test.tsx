@@ -286,3 +286,57 @@ describe('server page past the end that cannot move', () => {
     expect(screen.queryByText(/of 100/)).toBeNull()
   })
 })
+
+describe('page size changed by the parent', () => {
+  it('fetches page 1, not the old page, for an uncontrolled page', async () => {
+    const fetchPage = vi.fn().mockImplementation(async ({ page }: { page: number }) => ({
+      items: makeRows(10, (page - 1) * 10 + 1),
+      totalCount: 300,
+    }))
+    const props = { columns, getRowId: (r: Row) => r.id, dataSource: { fetchPage } }
+    const { rerender } = render(<PaperGrid<Row> {...props} pageSize={10} />)
+    await screen.findByText('Row 01')
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await screen.findByText('Row 11')
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await screen.findByText('Row 21')
+    fetchPage.mockClear()
+
+    rerender(<PaperGrid<Row> {...props} pageSize={50} />)
+    await waitFor(() => expect(fetchPage).toHaveBeenCalled())
+
+    expect(fetchPage.mock.calls.map(([p]) => p.page)).toEqual([1])
+  })
+
+  it('tells a controlled page to go to 1', () => {
+    const onPageChange = vi.fn()
+    const props = { rows: makeRows(200), page: 3, onPageChange }
+    const { rerender } = render(grid({ ...props, pageSize: 10 }))
+    rerender(grid({ ...props, pageSize: 50 }))
+
+    expect(onPageChange).toHaveBeenCalledTimes(1)
+    expect(onPageChange).toHaveBeenCalledWith(1)
+  })
+
+  it('resets once when the grid’s own picker changes it', () => {
+    const onPageChange = vi.fn()
+    function Parent() {
+      const [page, setPage] = useState(3)
+      const [pageSize, setPageSize] = useState(10)
+      return grid({
+        rows: makeRows(200),
+        page,
+        pageSize,
+        onPageChange: (p) => {
+          onPageChange(p)
+          setPage(p)
+        },
+        onPageSizeChange: setPageSize,
+      })
+    }
+    render(<Parent />)
+    fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '50' } })
+
+    expect(onPageChange.mock.calls).toEqual([[1]])
+  })
+})
