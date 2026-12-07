@@ -61,6 +61,10 @@ mode (`dataSource={{ fetchPage }}`) sends `{ page, pageSize, sort, filters,
 search, sheet }` to your backend and expects `{ items, totalCount }` back —
 swap one for the other without changing column config.
 
+In server mode the grid keeps rows selected on other pages, and it can't tell
+those from rows deleted on the backend. After deleting or changing rows, clear
+the selection with `ref.clearSelection()` or a controlled `selectedRowIds`.
+
 ### Column definition (`ColumnDef<T>`)
 
 | Field | Purpose |

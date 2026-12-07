@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   PaperBarChart,
   PaperBellCurveChart,
@@ -12,6 +12,7 @@ import {
   type ColumnDef,
   type DataSource,
   type FetchParams,
+  type PaperGridApi,
   type SavedChartConfig,
 } from '@revdfdev/paper-grid'
 
@@ -194,6 +195,13 @@ function ServerModeDemo() {
   const [failRequests, setFailRequests] = useState(false)
   const [requests, setRequests] = useState<string[]>([])
   const [sheet, setSheet] = useState('all')
+  const gridRef = useRef<PaperGridApi<Voucher>>(null)
+
+  // The grid can't tell a deleted row from one on another page, so a backend change clears the selection.
+  const changeServerRows = (next: Voucher[]) => {
+    gridRef.current?.clearSelection()
+    setServerRows(next)
+  }
   // A new data source makes the grid fetch again, as after a backend change.
   const dataSource = useMemo<DataSource<Voucher>>(
     () => ({
@@ -227,17 +235,18 @@ function ServerModeDemo() {
           type="button"
           className="btn btn-outline btn-sm"
           disabled={serverRows.length === 0}
-          onClick={() => setServerRows((prev) => prev.slice(0, Math.max(0, prev.length - 30)))}
+          onClick={() => changeServerRows(serverRows.slice(0, Math.max(0, serverRows.length - 30)))}
         >
           Delete 30 rows
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setServerRows(rows)}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => changeServerRows(rows)}>
           Restore rows
         </button>
         <span className="text-sm text-base-content/60">{serverRows.length} rows on the server</span>
       </div>
 
       <PaperGrid
+        ref={gridRef}
         columns={columns}
         dataSource={dataSource}
         getRowId={(r) => r.id}

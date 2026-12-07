@@ -33,7 +33,9 @@
   `rows` has had any rows, so a page and selection restored from the URL
   survive until the data arrives.
 - Client mode drops selected ids whose rows are gone. Server mode keeps
-  selected rows from other pages and passes them to actions.
+  selected rows from other pages and passes them to actions; after deleting
+  rows on the backend, clear the selection (`ref.clearSelection()` or a
+  controlled `selectedRowIds`).
 - Server mode waits 300ms after typing in search or text filters before
   fetching.
 - While the grid shows an error, the footer (count, range and page controls)
