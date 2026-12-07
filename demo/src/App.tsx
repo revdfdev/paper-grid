@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   PaperBarChart,
   PaperBellCurveChart,
@@ -8,7 +8,10 @@ import {
   PaperLineChart,
   PaperScatterChart,
   PaperStatTile,
+  deriveAggregateFromRows,
   type ColumnDef,
+  type DataSource,
+  type FetchParams,
   type SavedChartConfig,
 } from '@revdfdev/paper-grid'
 
@@ -155,6 +158,128 @@ function CopyIcon() {
   )
 }
 
+const SERVER_DELAY_MS = 600
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+// Plays the backend: filters, sorts and pages the given rows like an API would.
+function queryRows(source: Voucher[], params: FetchParams) {
+  const search = params.search.trim().toLowerCase()
+  const matched = source.filter((r) => {
+    if (params.sheet && params.sheet !== 'all' && r.status !== params.sheet) return false
+    if (search && !`${r.voucher_number} ${r.party_name}`.toLowerCase().includes(search)) return false
+    return Object.entries(params.filters).every(([key, value]) => {
+      const cell = String(r[key as keyof Voucher]).toLowerCase()
+      if (Array.isArray(value)) return value.length === 0 || value.map((v) => v.toLowerCase()).includes(cell)
+      return cell.includes(value.toLowerCase())
+    })
+  })
+  if (params.sort) {
+    const { field, direction } = params.sort
+    const sign = direction === 'asc' ? 1 : -1
+    matched.sort((a, b) => {
+      const x = a[field as keyof Voucher]
+      const y = b[field as keyof Voucher]
+      return (x < y ? -1 : x > y ? 1 : 0) * sign
+    })
+  }
+  const start = (params.page - 1) * params.pageSize
+  return { items: matched.slice(start, start + params.pageSize), totalCount: matched.length }
+}
+
+function ServerModeDemo() {
+  const [serverRows, setServerRows] = useState(rows)
+  const [failRequests, setFailRequests] = useState(false)
+  const [requests, setRequests] = useState<string[]>([])
+  const [sheet, setSheet] = useState('all')
+  // A new data source makes the grid fetch again, as after a backend change.
+  const dataSource = useMemo<DataSource<Voucher>>(
+    () => ({
+      fetchPage: async (params) => {
+        setRequests((prev) => [
+          `page ${params.page}, search "${params.search}", filters ${JSON.stringify(params.filters)}`,
+          ...prev,
+        ].slice(0, 5))
+        await delay(SERVER_DELAY_MS)
+        if (failRequests) throw new Error('The server is unavailable (demo failure).')
+        return queryRows(serverRows, params)
+      },
+    }),
+    [serverRows, failRequests],
+  )
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-base font-semibold">Server mode</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="toggle toggle-sm"
+            checked={failRequests}
+            onChange={(e) => setFailRequests(e.target.checked)}
+          />
+          Fail requests
+        </label>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          disabled={serverRows.length === 0}
+          onClick={() => setServerRows((prev) => prev.slice(0, Math.max(0, prev.length - 30)))}
+        >
+          Delete 30 rows
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setServerRows(rows)}>
+          Restore rows
+        </button>
+        <span className="text-sm text-base-content/60">{serverRows.length} rows on the server</span>
+      </div>
+
+      <PaperGrid
+        columns={columns}
+        dataSource={dataSource}
+        getRowId={(r) => r.id}
+        rowSelection="multi"
+        rowActions={[
+          {
+            id: 'selected',
+            label: 'Show selected',
+            icon: <CopyIcon />,
+            disabled: (selected: Voucher[]) => selected.length === 0,
+            onClick: (selected: Voucher[]) => alert(selected.map((r) => r.voucher_number).join(', ')),
+          },
+        ]}
+        showRowNumbers
+        entityLabelPlural="vouchers"
+        title="Vouchers (server)"
+        sheets={[
+          { id: 'all', name: 'All Vouchers' },
+          { id: 'POSTED', name: 'Posted' },
+          { id: 'DRAFT', name: 'Draft' },
+        ]}
+        activeSheet={sheet}
+        onSheetChange={setSheet}
+        insights={{
+          dataSource: {
+            fetchAggregate: async (query) => {
+              await delay(SERVER_DELAY_MS)
+              if (failRequests) throw new Error('The chart query failed (demo failure).')
+              return deriveAggregateFromRows(serverRows, columns, query)
+            },
+          },
+        }}
+      />
+
+      <div className="rounded-lg border border-base-300 bg-base-100 p-3 font-mono text-xs">
+        <div className="mb-1 font-sans text-sm font-semibold">Last requests</div>
+        {requests.length === 0 ? '—' : requests.map((r, i) => <div key={i}>{r}</div>)}
+      </div>
+    </div>
+  )
+}
+
 export function App() {
   const [activeSheet, setActiveSheet] = useState('all')
   const posted = rows.filter((r) => r.status === 'POSTED').length
@@ -257,6 +382,8 @@ export function App() {
           activeSheet={activeSheet}
           onSheetChange={setActiveSheet}
         />
+
+        <ServerModeDemo />
 
         <div className="grid gap-4 sm:grid-cols-3">
           <PaperStatTile label="Revenue this month" value={1260000} deltaPercent={12.4} deltaPeriodLabel="vs last month" trend={[180, 190, 175, 210, 230, 220, 265]} />
