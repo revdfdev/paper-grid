@@ -27,6 +27,9 @@
 - Insights dialog: a failed query shows the error with Retry instead of
   spinning forever. Averages and distributions skip blank and non-numeric
   values, and distribution bins start at the real minimum.
+- `deriveAggregateFromRows`: an average with no numeric values returns
+  `buckets: []` (it returned one bucket of 0). Code that reads `buckets[0]`
+  must handle an empty result.
 - When rows shrink below the current page, the page moves to the last page
   (client and server mode). In client mode neither the page nor the
   selection is changed while loading, while showing an error, or before
