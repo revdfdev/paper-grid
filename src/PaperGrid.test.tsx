@@ -159,3 +159,97 @@ describe('loading', () => {
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
 })
+
+describe('controlled filters with an uncontrolled page', () => {
+  it('goes back to page 1 when the parent changes the filters', () => {
+    const rows = makeRows(30)
+    const { rerender } = render(grid({ rows, filters: {} }))
+    fireEvent.click(screen.getByLabelText('Next page'))
+    fireEvent.click(screen.getByLabelText('Next page'))
+    expect(screen.getByText('Row 21')).toBeInTheDocument()
+
+    rerender(grid({ rows, filters: {} }))
+    expect(screen.getByText('Row 21')).toBeInTheDocument()
+
+    rerender(grid({ rows, filters: { name: 'Row 1' } }))
+    expect(screen.getByText('Row 10')).toBeInTheDocument()
+  })
+})
+
+function serverSource(totalCount: number) {
+  const fetchPage = vi.fn(({ page, pageSize }: { page: number; pageSize: number }) =>
+    Promise.resolve({
+      items: Array.from({ length: pageSize }, (_, i) => ({ id: (page - 1) * pageSize + i + 1, name: `Item ${(page - 1) * pageSize + i + 1}` })),
+      totalCount,
+    }),
+  )
+  return { fetchPage }
+}
+
+describe('server mode', () => {
+  it('fetches once, at page 1, when the sheet changes', async () => {
+    const dataSource = serverSource(30)
+    const sheets = [
+      { id: 'a', name: 'A' },
+      { id: 'b', name: 'B' },
+    ]
+    const props = { columns, dataSource, getRowId: (r: Row) => r.id, sheets }
+    const { rerender } = render(<PaperGrid<Row> {...props} activeSheet="a" />)
+    await screen.findByText('Item 1')
+    fireEvent.click(screen.getByLabelText('Next page'))
+    await screen.findByText('Item 11')
+
+    dataSource.fetchPage.mockClear()
+    rerender(<PaperGrid<Row> {...props} activeSheet="b" />)
+    await screen.findByText('Item 1')
+    expect(dataSource.fetchPage).toHaveBeenCalledTimes(1)
+    expect(dataSource.fetchPage).toHaveBeenCalledWith(expect.objectContaining({ page: 1, sheet: 'b' }))
+  })
+
+  it('keeps the shown rows numbered by their own page while the next page loads', async () => {
+    let resolveNext: (value: { items: Row[]; totalCount: number }) => void = () => {}
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce({ items: makeRows(10), totalCount: 30 })
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveNext = resolve)))
+    const { container } = render(
+      <PaperGrid<Row> columns={columns} dataSource={{ fetchPage }} getRowId={(r) => r.id} showRowNumbers />,
+    )
+    await screen.findByText('Row 01')
+
+    fireEvent.click(screen.getByLabelText('Next page'))
+    const firstNumber = () => container.querySelector('tbody tr td')?.textContent
+    expect(screen.getByText('Row 01')).toBeInTheDocument()
+    expect(firstNumber()).toBe('1')
+
+    await act(async () => resolveNext({ items: makeRows(20).slice(10), totalCount: 30 }))
+    expect(firstNumber()).toBe('11')
+  })
+})
+
+describe('single-select header cell', () => {
+  it('is named for screen readers', () => {
+    render(grid({ rowSelection: 'single' }))
+    expect(screen.getByRole('columnheader', { name: 'Select' })).toBeInTheDocument()
+  })
+})
+
+describe('uncontrolled page with an onPageChange listener', () => {
+  it('is told about the reset to page 1 on a sheet change, once', () => {
+    const onPageChange = vi.fn()
+    const rows = makeRows(30)
+    const sheets = [
+      { id: 'a', name: 'A' },
+      { id: 'b', name: 'B' },
+    ]
+    const { rerender } = render(grid({ rows, sheets, activeSheet: 'a', onPageChange }))
+    fireEvent.click(screen.getByLabelText('Next page'))
+    expect(onPageChange).toHaveBeenLastCalledWith(2)
+
+    onPageChange.mockClear()
+    rerender(grid({ rows, sheets, activeSheet: 'b', onPageChange: vi.fn((p) => onPageChange(p)) }))
+    expect(onPageChange).toHaveBeenCalledTimes(1)
+    expect(onPageChange).toHaveBeenLastCalledWith(1)
+    expect(screen.getByText('Row 01')).toBeInTheDocument()
+  })
+})

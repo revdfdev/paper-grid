@@ -131,7 +131,9 @@ export function GridHeader<T>({
           />
         </th>
       ) : rowSelection === 'single' ? (
-        <th className="w-10 border-b border-base-300 bg-base-200/70 px-3 py-2" />
+        <th className="w-10 border-b border-base-300 bg-base-200/70 px-3 py-2">
+          <span className="sr-only">Select</span>
+        </th>
       ) : null}
       {showRowNumbers ? (
         <th className="w-10 border-b border-base-300 bg-base-200/70 px-3 py-2 text-right text-xs font-semibold text-base-content/50">

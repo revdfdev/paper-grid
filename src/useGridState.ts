@@ -97,11 +97,13 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   )
 
   // Latest filters and selection, so several changes in one event build on each other in both
-  // controlled and uncontrolled mode. Synced from props/state on every render.
+  // controlled and uncontrolled mode. Handlers write them as they change; committed renders sync them.
   const filtersRef = useRef(filters)
-  filtersRef.current = filters
   const selectionRef = useRef(selectedRowIds)
-  selectionRef.current = selectedRowIds
+  useEffect(() => {
+    filtersRef.current = filters
+    selectionRef.current = selectedRowIds
+  }, [filters, selectedRowIds])
 
   const setPage = useCallback(
     (next: number) => {
@@ -133,12 +135,29 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     [resetPage],
   )
 
+  // A new sheet, or new controlled filters from the parent, also starts at page 1. An uncontrolled
+  // page resets during render so the server fetch sees page 1 and runs once; a controlled page is
+  // told through onPageChange. Controlled filters with a controlled page are the parent's to reset.
+  const filtersKey = controlledFilters === undefined ? '' : JSON.stringify(controlledFilters)
+  const [shownFor, setShownFor] = useState({ sheet: activeSheet, filtersKey, resets: 0 })
+  if (shownFor.sheet !== activeSheet || shownFor.filtersKey !== filtersKey) {
+    const reset = controlledPage === undefined && internalPage !== 1
+    if (reset) setInternalPage(1)
+    setShownFor({ sheet: activeSheet, filtersKey, resets: shownFor.resets + (reset ? 1 : 0) })
+  }
+  const notifiedResetsRef = useRef(0)
+  useEffect(() => {
+    if (shownFor.resets === notifiedResetsRef.current) return
+    notifiedResetsRef.current = shownFor.resets
+    onPageChange?.(1)
+  }, [shownFor.resets, onPageChange])
+
   const previousSheetRef = useRef(activeSheet)
   useEffect(() => {
     if (previousSheetRef.current === activeSheet) return
     previousSheetRef.current = activeSheet
-    resetPage()
-  }, [activeSheet, resetPage])
+    if (controlledPage !== undefined && controlledPage !== 1) onPageChange?.(1)
+  }, [activeSheet, controlledPage, onPageChange])
 
   const updateFilters = useCallback(
     (updater: (current: Record<string, FilterValue>) => Record<string, FilterValue>) => {
@@ -152,6 +171,8 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   const [serverItems, setServerItems] = useState<T[]>([])
   const [serverTotal, setServerTotal] = useState(0)
+  // Index of the first shown server row: stays with the shown rows while the next page loads.
+  const [serverStart, setServerStart] = useState(0)
   const [serverLoading, setServerLoading] = useState(false)
   const [serverError, setServerError] = useState<unknown>(null)
   const requestIdRef = useRef(0)
@@ -195,6 +216,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
         if (requestId !== requestIdRef.current) return
         setServerItems(result.items)
         setServerTotal(result.totalCount)
+        setServerStart((page - 1) * pageSize)
       })
       .catch((err: unknown) => {
         if (requestId !== requestIdRef.current) return
@@ -255,6 +277,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   // Server mode: a reload with rows already on screen is a refetch, not a first load.
   const isLoading = dataSource ? serverLoading && serverItems.length === 0 : Boolean(options.propIsLoading)
   const isFetching = dataSource ? serverLoading && serverItems.length > 0 : Boolean(options.propIsFetching)
+  const startIndex = dataSource ? serverStart : (page - 1) * pageSize
   const isError = dataSource ? serverError !== null : Boolean(options.propIsError)
   const error = dataSource ? serverError : options.propError
 
@@ -392,6 +415,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     setSelection,
     toggleRowSelected,
     pageRows,
+    startIndex,
     totalCount,
     isLoading,
     isFetching,

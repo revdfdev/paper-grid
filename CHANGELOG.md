@@ -9,7 +9,12 @@
 - A controlled `page` no longer jumps to 1 when the parent re-renders with a
   new but equal `filters` object. Sorting, searching, filtering, changing the
   page size or the sheet still go back to page 1. When the parent changes
-  controlled `filters` itself, the page is left to the parent.
+  controlled `filters` itself, an uncontrolled page goes back to 1; a
+  controlled page is left to the parent.
+- Server mode: a sheet change fetches page 1 once (it fetched the old page
+  first). While the next page loads, the rows still shown keep their own row
+  numbers.
+- The single-select header cell is labelled "Select" for screen readers.
 - Several filter changes in one event all apply.
 - First load shows skeleton rows under the real header instead of a
   "Loading..." row (as many as the page size, up to 10).

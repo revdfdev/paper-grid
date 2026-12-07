@@ -124,7 +124,6 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
 
   const colSpan =
     state.visibleColumns.length + (rowSelection !== 'none' ? 1 : 0) + (showRowNumbers ? 1 : 0)
-  const startIndex = (state.page - 1) * state.pageSize
 
   const runInsightQuery = async (query: AggregateQuery) => {
     if (insights?.dataSource) return insights.dataSource.fetchAggregate(query)
@@ -224,7 +223,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
                   isFiltered={isFiltered}
                   onClearFilters={state.clearAllFilters}
                   showRowNumbers={showRowNumbers}
-                  startIndex={startIndex}
+                  startIndex={state.startIndex}
                   rowSelection={rowSelection}
                   selectedRowIds={state.selectedRowIds}
                   onToggleRowSelected={state.toggleRowSelected}
