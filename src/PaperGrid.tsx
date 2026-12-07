@@ -239,21 +239,23 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
             </DndContext>
           </div>
 
-          <GridPagination
-            page={state.page}
-            pageSize={state.pageSize}
-            pageSizeOptions={pageSizeOptions}
-            totalCount={state.totalCount}
-            onPageChange={state.setPage}
-            onPageSizeChange={state.setPageSize}
-            statusSlot={
-              <GridStatusBar
-                totalCount={state.totalCount}
-                selectedCount={state.selectedRowIds.size}
-                entityLabelPlural={entityLabelPlural}
-              />
-            }
-          />
+          {state.isError ? null : (
+            <GridPagination
+              page={state.page}
+              pageSize={state.pageSize}
+              pageSizeOptions={pageSizeOptions}
+              totalCount={state.totalCount}
+              onPageChange={state.setPage}
+              onPageSizeChange={state.setPageSize}
+              statusSlot={
+                <GridStatusBar
+                  totalCount={state.totalCount}
+                  selectedCount={state.selectedRowIds.size}
+                  entityLabelPlural={entityLabelPlural}
+                />
+              }
+            />
+          )}
         </div>
 
         {insights || columnChooser ? (

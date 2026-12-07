@@ -33,6 +33,8 @@
   selected rows from other pages and passes them to actions.
 - Server mode waits 300ms after typing in search or text filters before
   fetching.
+- While the grid shows an error, the footer (count, range and page controls)
+  is hidden instead of showing the last good load's numbers.
 - Unit tests (`npm test`, Vitest).
 
 ## 0.2.0

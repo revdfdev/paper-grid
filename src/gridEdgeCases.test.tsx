@@ -169,3 +169,27 @@ describe('server search', () => {
     expect(fetchPage).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('footer on error', () => {
+  it('hides the old count and range when a server reload fails', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce({ items: makeRows(10), totalCount: 42 })
+      .mockRejectedValueOnce(new Error('Server down'))
+    render(
+      <PaperGrid<Row>
+        columns={columns}
+        dataSource={{ fetchPage }}
+        getRowId={(r) => r.id}
+        entityLabelPlural="vouchers"
+      />,
+    )
+    await screen.findByText('1-10 of 42')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    await screen.findByText('Server down')
+
+    expect(screen.queryByText(/of 42/)).toBeNull()
+    expect(screen.queryByText('42 vouchers')).toBeNull()
+  })
+})
