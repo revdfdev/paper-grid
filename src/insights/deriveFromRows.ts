@@ -30,23 +30,30 @@ export function deriveAggregateFromRows<T>(allRows: T[], columns: ColumnDef<T>[]
   const rows = applyFilters(allRows, columns, query.filters)
   const [agg, field] = query.metric.split(':')
 
-  const numericValue = (row: T): number => {
+  // Count counts every row; the other metrics use only rows whose field holds a number, so a
+  // blank or non-numeric value is left out instead of counted as 0.
+  const numericValue = (row: T): number | null => {
     if (!field || field === '*') return 1
     const column = columnById.get(field)
     const raw = column?.getValue ? column.getValue(row) : (row as Record<string, unknown>)[field]
+    if (raw === null || raw === undefined || (typeof raw === 'string' && raw.trim() === '')) return null
     const n = typeof raw === 'number' ? raw : Number(raw)
-    return Number.isFinite(n) ? n : 0
+    return Number.isFinite(n) ? n : null
   }
+  const numbersOf = (source: T[]) =>
+    source.map(numericValue).filter((v): v is number => v !== null)
 
   if (agg === 'distribution') {
-    const values = rows.map(numericValue)
+    const values = numbersOf(rows)
     const n = values.length
-    const mean = n ? values.reduce((a, b) => a + b, 0) / n : 0
-    const variance = n ? values.reduce((a, b) => a + (b - mean) ** 2, 0) / n : 0
+    if (n === 0) return { buckets: [], mean: 0, stdDev: 0, sampleSize: 0 }
+    const mean = values.reduce((a, b) => a + b, 0) / n
+    const variance = values.reduce((a, b) => a + (b - mean) ** 2, 0) / n
     const stdDev = Math.sqrt(variance)
 
-    const min = Math.min(...values, 0)
-    const max = Math.max(...values, 0)
+    // reduce, not Math.min(...values): spreading a large array overflows the call stack.
+    const min = values.reduce((a, b) => Math.min(a, b))
+    const max = values.reduce((a, b) => Math.max(a, b))
     const binCount = 8
     const binWidth = (max - min) / binCount || 1
     const buckets = Array.from({ length: binCount }, (_, i) => ({
@@ -65,7 +72,7 @@ export function deriveAggregateFromRows<T>(allRows: T[], columns: ColumnDef<T>[]
   const reduceValues = (values: number[]) => (agg === 'avg' ? average(values) : sum(values))
 
   if (!query.groupBy) {
-    return { buckets: [{ key: field ?? 'value', value: reduceValues(rows.map(numericValue)) }] }
+    return { buckets: [{ key: field ?? 'value', value: reduceValues(numbersOf(rows)) }] }
   }
 
   const groupColumn = columnById.get(query.groupBy)
@@ -74,11 +81,14 @@ export function deriveAggregateFromRows<T>(allRows: T[], columns: ColumnDef<T>[]
     const raw = groupColumn?.getValue ? groupColumn.getValue(row) : (row as Record<string, unknown>)[query.groupBy]
     const key = String(raw ?? 'Unknown')
     const bucket = groups.get(key) ?? []
-    bucket.push(numericValue(row))
+    const value = numericValue(row)
+    if (value !== null) bucket.push(value)
     groups.set(key, bucket)
   }
 
+  // An average of a group with no numbers has no value, so that group is left out.
   const buckets = Array.from(groups.entries())
+    .filter(([, values]) => agg !== 'avg' || values.length > 0)
     .map(([key, values]) => ({ key, value: reduceValues(values) }))
     .sort((a, b) => a.key.localeCompare(b.key))
 

@@ -1,5 +1,5 @@
 import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
 import { GridBody } from './components/GridBody.js'
 import { GridHeader } from './components/GridHeader.js'
 import { GridPagination } from './components/GridPagination.js'
@@ -71,7 +71,8 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
     className,
   } = props
 
-  const containerRef = useRef<HTMLDivElement | null>(null)
+  // State, not a ref: autosize must re-run once the container exists.
+  const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const [selectedCell, setSelectedCell] = useState<CellPosition | null>(null)
   const [insightsOpen, setInsightsOpen] = useState(false)
 
@@ -106,7 +107,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
   useImperativeHandle(ref, () => state.api, [state.api])
 
   const columnWidths = useColumnAutosize(
-    containerRef.current,
+    container,
     useMemo(() => state.visibleColumns.map((c) => c.columnId), [state.visibleColumns]),
   )
 
@@ -141,7 +142,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
   }
 
   return (
-    <div ref={containerRef} className={['flex flex-col gap-4', className].filter(Boolean).join(' ')}>
+    <div ref={setContainer} className={['flex flex-col gap-4', className].filter(Boolean).join(' ')}>
       {hasHeader ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">

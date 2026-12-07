@@ -1,0 +1,57 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import type { ColumnDef } from '../types.js'
+import { ChartInsightsDialog } from './ChartInsightsDialog.js'
+import { deriveAggregateFromRows } from './deriveFromRows.js'
+
+interface Row {
+  id: number
+  name: string
+}
+
+const columns: ColumnDef<Row>[] = [{ columnId: 'name', name: 'Name', render: (r) => r.name }]
+
+describe('insights dialog', () => {
+  it('shows a failed query with Retry instead of the previous chart', async () => {
+    const runQuery = vi.fn().mockRejectedValue(new Error('Aggregate endpoint is down'))
+    render(<ChartInsightsDialog open onOpenChange={() => {}} columns={columns} runQuery={runQuery} insights={{}} />)
+    expect(await screen.findByText('Aggregate endpoint is down')).toBeInTheDocument()
+
+    runQuery.mockResolvedValueOnce({ buckets: [{ key: 'x', value: 1 }] })
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByText('Aggregate endpoint is down')).toBeNull())
+    expect(runQuery).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('insights from rows', () => {
+  interface Priced {
+    id: number
+    mrp: number | string | null
+    kind: string
+  }
+  const priced: ColumnDef<Priced>[] = [
+    { columnId: 'mrp', name: 'MRP', dataType: 'number', render: (r) => String(r.mrp) },
+    { columnId: 'kind', name: 'Kind', dataType: 'category', render: (r) => r.kind },
+  ]
+
+  it('averages only the rows that have a number', () => {
+    const rows: Priced[] = [
+      { id: 1, mrp: 10, kind: 'a' },
+      { id: 2, mrp: '', kind: 'a' },
+      { id: 3, mrp: null, kind: 'a' },
+      { id: 4, mrp: 30, kind: 'a' },
+    ]
+    expect(deriveAggregateFromRows(rows, priced, { metric: 'avg:mrp' }).buckets[0].value).toBe(20)
+    expect(deriveAggregateFromRows(rows, priced, { metric: 'sum:mrp' }).buckets[0].value).toBe(40)
+  })
+
+  it('bins a distribution over the values, not from 0', () => {
+    const rows: Priced[] = [500, 600, 700, 800, 1000, ''].map((mrp, i) => ({ id: i, mrp, kind: 'a' }))
+    const result = deriveAggregateFromRows(rows, priced, { metric: 'distribution:mrp' })
+    expect(result.sampleSize).toBe(5)
+    expect(result.buckets[0].key).toBe((500).toLocaleString())
+    expect(result.buckets.reduce((n, b) => n + b.value, 0)).toBe(5)
+    expect(result.mean).toBe(720)
+  })
+})

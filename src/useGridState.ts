@@ -14,6 +14,9 @@ import type {
   SortState,
 } from './types.js'
 
+// Server mode waits this long after the last search or filter keystroke before fetching.
+const TYPING_DEBOUNCE_MS = 300
+
 function compareValues(a: string | number | null | undefined, b: string | number | null | undefined): number {
   if (a === b) return 0
   if (a === null || a === undefined) return -1
@@ -214,6 +217,11 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
       .fetchPage({ page, pageSize, sort, filters, search, sheet: activeSheet })
       .then((result) => {
         if (requestId !== requestIdRef.current) return
+        const lastPage = Math.max(1, Math.ceil(result.totalCount / pageSize))
+        if (result.items.length === 0 && page > lastPage) {
+          setPage(lastPage)
+          return
+        }
         setServerItems(result.items)
         setServerTotal(result.totalCount)
         setServerStart((page - 1) * pageSize)
@@ -226,11 +234,21 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
         if (requestId !== requestIdRef.current) return
         setServerLoading(false)
       })
-  }, [dataSource, page, pageSize, sort, filters, search, activeSheet])
+  }, [dataSource, page, pageSize, sort, filters, search, activeSheet, setPage])
 
+  // A search or filter change waits for typing to stop; any other change fetches at once.
+  const typedKey = JSON.stringify([search, filters])
+  const lastTypedKeyRef = useRef(typedKey)
   useEffect(() => {
-    if (dataSource) runServerFetch()
-  }, [dataSource, runServerFetch])
+    if (!dataSource) return
+    if (lastTypedKeyRef.current === typedKey) {
+      runServerFetch()
+      return
+    }
+    lastTypedKeyRef.current = typedKey
+    const timer = setTimeout(runServerFetch, TYPING_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [dataSource, runServerFetch, typedKey])
 
   const clientFiltered = useMemo(() => {
     if (dataSource || !rows) return []
@@ -268,16 +286,24 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   const totalCount = dataSource ? serverTotal : clientFiltered.length
 
+  // Client mode: a page past the end (rows shrank) shows the last page and moves the page there.
+  // Not while loading, when the rows are not there yet.
+  const lastPage = Math.max(1, Math.ceil(totalCount / pageSize))
+  const shownPage = !dataSource && !options.propIsLoading ? Math.min(page, lastPage) : page
+  useEffect(() => {
+    if (shownPage !== page) setPage(shownPage)
+  }, [shownPage, page, setPage])
+
   const pageRows = useMemo(() => {
     if (dataSource) return serverItems
-    const start = (page - 1) * pageSize
+    const start = (shownPage - 1) * pageSize
     return clientFiltered.slice(start, start + pageSize)
-  }, [dataSource, serverItems, clientFiltered, page, pageSize])
+  }, [dataSource, serverItems, clientFiltered, shownPage, pageSize])
 
   // Server mode: a reload with rows already on screen is a refetch, not a first load.
   const isLoading = dataSource ? serverLoading && serverItems.length === 0 : Boolean(options.propIsLoading)
   const isFetching = dataSource ? serverLoading && serverItems.length > 0 : Boolean(options.propIsFetching)
-  const startIndex = dataSource ? serverStart : (page - 1) * pageSize
+  const startIndex = dataSource ? serverStart : (shownPage - 1) * pageSize
   const isError = dataSource ? serverError !== null : Boolean(options.propIsError)
   const error = dataSource ? serverError : options.propError
 
@@ -339,20 +365,42 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     })
   }, [])
 
+  // Rows behind selected ids. Server mode only has the current page, so rows selected on other
+  // pages come from the copy kept when they were selected.
+  const selectedRowCacheRef = useRef(new Map<RowId, T>())
+  const rowsForSelection = useCallback(
+    (ids: Set<RowId>) => {
+      const source = dataSource ? serverItems : rows ?? []
+      const fresh = new Map(source.map((row) => [getRowId(row), row]))
+      const out: T[] = []
+      for (const id of ids) {
+        const row = fresh.get(id) ?? selectedRowCacheRef.current.get(id)
+        if (row !== undefined) out.push(row)
+      }
+      return out
+    },
+    [dataSource, serverItems, rows, getRowId],
+  )
+
   const setSelection = useCallback(
     (next: Set<RowId>) => {
       selectionRef.current = next
+      const selectedRows = rowsForSelection(next)
+      selectedRowCacheRef.current = new Map(selectedRows.map((row) => [getRowId(row), row]))
       if (controlledSelectedRowIds === undefined) setInternalSelectedRowIds(next)
-      if (onSelectionChange) {
-        const source = dataSource ? serverItems : rows ?? []
-        onSelectionChange(
-          Array.from(next),
-          source.filter((row) => next.has(getRowId(row))),
-        )
-      }
+      onSelectionChange?.(Array.from(next), selectedRows)
     },
-    [controlledSelectedRowIds, onSelectionChange, dataSource, serverItems, rows, getRowId],
+    [controlledSelectedRowIds, onSelectionChange, rowsForSelection, getRowId],
   )
+
+  // Client mode: rows that left `rows` (deleted, filtered out by the parent) leave the selection.
+  useEffect(() => {
+    if (dataSource || !rows || options.propIsLoading) return
+    const present = new Set(rows.map(getRowId))
+    const current = Array.from(selectionRef.current)
+    if (current.every((id) => present.has(id))) return
+    setSelection(new Set(current.filter((id) => present.has(id))))
+  }, [dataSource, rows, options.propIsLoading, getRowId, setSelection])
 
   const toggleRowSelected = useCallback(
     (rowId: RowId) => {
@@ -382,12 +430,9 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
       },
       clearSelection,
       getSelectedRowIds: () => Array.from(selectedRowIds),
-      getSelectedRows: () => {
-        const source = dataSource ? serverItems : rows ?? []
-        return source.filter((row) => selectedRowIds.has(getRowId(row)))
-      },
+      getSelectedRows: () => rowsForSelection(selectedRowIds),
     }),
-    [dataSource, runServerFetch, clearSelection, selectedRowIds, rows, serverItems, getRowId],
+    [dataSource, runServerFetch, clearSelection, selectedRowIds, rowsForSelection],
   )
 
   return {
@@ -405,7 +450,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     clearAllFilters,
     search,
     setSearch,
-    page,
+    page: shownPage,
     setPage,
     pageSize,
     setPageSize,

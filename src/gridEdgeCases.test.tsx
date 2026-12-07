@@ -1,0 +1,171 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PaperGrid } from './PaperGrid.js'
+import type { ColumnDef, PaperGridProps } from './types.js'
+
+interface Row {
+  id: number
+  name: string
+}
+
+const columns: ColumnDef<Row>[] = [
+  { columnId: 'name', name: 'Name', sortable: true, filter: { type: 'text' }, render: (r) => r.name },
+]
+
+function makeRows(count: number, from = 1): Row[] {
+  return Array.from({ length: count }, (_, i) => ({ id: from + i, name: `Row ${String(from + i).padStart(2, '0')}` }))
+}
+
+function grid(props: Partial<PaperGridProps<Row>> = {}) {
+  return <PaperGrid<Row> columns={columns} rows={makeRows(3)} getRowId={(r) => r.id} {...props} />
+}
+
+describe('column autosize', () => {
+  const restore: Array<() => void> = []
+  afterEach(() => restore.splice(0).forEach((undo) => undo()))
+
+  function stubLayout() {
+    let resize: () => void = () => {}
+    const OriginalObserver = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(callback: () => void) {
+        resize = callback
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    restore.push(() => (globalThis.ResizeObserver = OriginalObserver))
+
+    // A laid-out cell is at least as wide as its header; its content is 100px.
+    const cellWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        if (this.tagName !== 'TD') return 0
+        const th = this.closest('table')?.querySelector<HTMLElement>(`th[data-column-id]`)
+        return Math.max(100, parseInt(th?.style.width ?? '0', 10) || 0)
+      },
+    })
+    const rect = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const width = this.hasAttribute('data-cell-content') ? 100 : 0
+      return { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON() {} } as DOMRect
+    }
+    restore.push(() => {
+      if (cellWidth) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', cellWidth)
+      HTMLElement.prototype.getBoundingClientRect = rect
+    })
+    return () => act(() => resize())
+  }
+
+  it('measures without waiting for an unrelated re-render', () => {
+    stubLayout()
+    const { container } = render(grid())
+    expect(container.querySelector<HTMLElement>('th[data-column-id="name"]')?.style.width).toBe('124px')
+  })
+
+  it('keeps the same width however often it re-measures', () => {
+    const resize = stubLayout()
+    const { container } = render(grid())
+    resize()
+    resize()
+    resize()
+    expect(container.querySelector<HTMLElement>('th[data-column-id="name"]')?.style.width).toBe('124px')
+  })
+
+  it('survives column ids that are not valid in a CSS selector', () => {
+    const odd: ColumnDef<Row>[] = [{ columnId: 'a"b\\c', name: 'Odd', render: (r) => r.name }]
+    const { rerender } = render(<PaperGrid<Row> columns={odd} rows={makeRows(2)} getRowId={(r) => r.id} />)
+    rerender(<PaperGrid<Row> columns={odd} rows={makeRows(2)} getRowId={(r) => r.id} />)
+    expect(screen.getByText('Row 01')).toBeInTheDocument()
+  })
+})
+
+describe('page past the end', () => {
+  it('moves to the last page when the rows shrink (uncontrolled)', () => {
+    const { rerender } = render(grid({ rows: makeRows(30) }))
+    fireEvent.click(screen.getByLabelText('Next page'))
+    fireEvent.click(screen.getByLabelText('Next page'))
+    rerender(grid({ rows: makeRows(15) }))
+    expect(screen.getByText('Row 11')).toBeInTheDocument()
+    expect(screen.getByText('11-15 of 15')).toBeInTheDocument()
+  })
+
+  it('asks the parent for the last page (controlled), but not while loading', () => {
+    const onPageChange = vi.fn()
+    const { rerender } = render(grid({ rows: [], isLoading: true, page: 3, onPageChange }))
+    expect(onPageChange).not.toHaveBeenCalled()
+    rerender(grid({ rows: makeRows(15), page: 3, onPageChange }))
+    expect(onPageChange).toHaveBeenLastCalledWith(2)
+  })
+
+  it('server mode: fetches the last page when the requested one is past the end', async () => {
+    const fetchPage = vi.fn(({ page }: { page: number }) =>
+      Promise.resolve(page === 3 ? { items: [], totalCount: 15 } : { items: makeRows(5, 11), totalCount: 15 }),
+    )
+    function Parent() {
+      const [page, setPage] = useState(3)
+      return <PaperGrid<Row> columns={columns} dataSource={{ fetchPage }} getRowId={(r) => r.id} page={page} onPageChange={setPage} />
+    }
+    render(<Parent />)
+    expect(await screen.findByText('Row 11')).toBeInTheDocument()
+    expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
+  })
+})
+
+describe('selection', () => {
+  it('drops selected rows that are no longer in the rows', () => {
+    const onSelectionChange = vi.fn()
+    const { rerender } = render(grid({ rowSelection: 'single', onSelectionChange }))
+    fireEvent.click(screen.getAllByLabelText('Select row')[1])
+    expect(screen.getByText(/1 selected/)).toBeInTheDocument()
+
+    rerender(grid({ rowSelection: 'single', onSelectionChange, rows: [makeRows(3)[0], makeRows(3)[2]] }))
+    expect(onSelectionChange).toHaveBeenLastCalledWith([], [])
+    expect(screen.queryByText(/selected/)).toBeNull()
+  })
+
+  it('server mode: actions get the selected rows from every page', async () => {
+    const fetchPage = vi.fn(({ page }: { page: number }) => Promise.resolve({ items: makeRows(10, (page - 1) * 10 + 1), totalCount: 20 }))
+    const onClick = vi.fn()
+    render(
+      <PaperGrid<Row>
+        columns={columns}
+        dataSource={{ fetchPage }}
+        getRowId={(r) => r.id}
+        rowSelection="multi"
+        rowActions={[{ id: 'act', label: 'Act', icon: null, onClick }]}
+      />,
+    )
+    await screen.findByText('Row 01')
+    fireEvent.click(screen.getAllByLabelText('Select row')[0])
+    fireEvent.click(screen.getByLabelText('Next page'))
+    await screen.findByText('Row 11')
+    fireEvent.click(screen.getAllByLabelText('Select row')[0])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Act' }))
+    expect(onClick).toHaveBeenLastCalledWith([makeRows(1, 1)[0], makeRows(1, 11)[0]])
+  })
+})
+
+describe('server search', () => {
+  it('sends one request after typing stops', async () => {
+    const fetchPage = vi.fn(() => Promise.resolve({ items: makeRows(3), totalCount: 3 }))
+    render(<PaperGrid<Row> columns={columns} dataSource={{ fetchPage }} getRowId={(r) => r.id} />)
+    await screen.findByText('Row 01')
+    fetchPage.mockClear()
+
+    const search = screen.getByLabelText('Search rows')
+    fireEvent.change(search, { target: { value: 'R' } })
+    fireEvent.change(search, { target: { value: 'Ro' } })
+    fireEvent.change(search, { target: { value: 'Row' } })
+    expect(fetchPage).not.toHaveBeenCalled()
+
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1))
+    expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'Row', page: 1 }))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(fetchPage).toHaveBeenCalledTimes(1)
+  })
+})

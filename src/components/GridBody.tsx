@@ -166,7 +166,9 @@ export function GridBody<T>({
                     pinnedClass(column.pinned, true),
                   ].join(' ')}
                 >
-                  {column.render(row)}
+                  <span data-cell-content className="inline-block max-w-full align-middle">
+                    {column.render(row)}
+                  </span>
                 </td>
               )
             })}

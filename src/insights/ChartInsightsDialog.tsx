@@ -47,6 +47,8 @@ export function ChartInsightsDialog<T>({
   const [filters, setFilters] = useState<Record<string, FilterValue>>({})
   const [result, setResult] = useState<AggregateResult | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [queryError, setQueryError] = useState<unknown>(null)
+  const [attempt, setAttempt] = useState(0)
   const [destinationId, setDestinationId] = useState<string | undefined>(insights.destinations?.[0]?.id)
 
   const kindOptions: ChartKind[] =
@@ -80,9 +82,15 @@ export function ChartInsightsDialog<T>({
     }
     let cancelled = false
     setIsLoading(true)
+    setQueryError(null)
     runQuery(query)
       .then((r) => {
         if (!cancelled) setResult(r)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setResult(null)
+        setQueryError(err)
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
@@ -91,7 +99,7 @@ export function ChartInsightsDialog<T>({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, agg, metricField, groupByField, filters, canBuild])
+  }, [open, agg, metricField, groupByField, filters, canBuild, attempt])
 
   const handleShowChange = (value: string) => {
     if (value === 'count') {
@@ -208,6 +216,15 @@ export function ChartInsightsDialog<T>({
               {isLoading ? (
                 <div className="flex flex-1 items-center justify-center text-sm text-base-content/50">
                   <span className="loading loading-spinner loading-sm mr-2" /> Loading…
+                </div>
+              ) : queryError ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-error">
+                  <span>
+                    {queryError instanceof Error && queryError.message ? queryError.message : 'Could not load the chart.'}
+                  </span>
+                  <button type="button" onClick={() => setAttempt((n) => n + 1)} className="btn btn-outline btn-xs">
+                    Retry
+                  </button>
                 </div>
               ) : result ? (
                 <>

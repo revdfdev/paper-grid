@@ -21,6 +21,18 @@
 - New `isFetching` prop: while data refreshes, rows stay visible and a thin
   progress bar shows under the toolbar. In server mode (`dataSource`) a reload
   with rows on screen does the same instead of blanking the table.
+- Column autosize measures cell content, so columns no longer widen on every
+  window resize; it also runs on first mount and no longer throws on column
+  ids with characters that are special in CSS selectors.
+- Insights dialog: a failed query shows the error with Retry instead of
+  spinning forever. Averages and distributions skip blank and non-numeric
+  values, and distribution bins start at the real minimum.
+- When rows shrink below the current page, the page moves to the last page
+  (client and server mode). A controlled page is not moved while loading.
+- Client mode drops selected ids whose rows are gone. Server mode keeps
+  selected rows from other pages and passes them to actions.
+- Server mode waits 300ms after typing in search or text filters before
+  fetching.
 - Unit tests (`npm test`, Vitest).
 
 ## 0.2.0
