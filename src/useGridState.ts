@@ -105,6 +105,9 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   // internal state) are the truth, including when a controlled parent refused the change.
   const pendingFiltersRef = useRef<Record<string, FilterValue> | null>(null)
   const pendingSelectionRef = useRef<Set<RowId> | null>(null)
+  // Search ('') and text filter columns the user typed into, so only typing waits before a server
+  // fetch; text the parent sets in code fetches at once.
+  const typedByUserRef = useRef(new Set<string>())
 
   const setPage = useCallback(
     (next: number) => {
@@ -134,6 +137,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   const setSearch = useCallback(
     (next: string) => {
+      typedByUserRef.current.add('')
       setSearchState(next)
       resetPage()
     },
@@ -250,8 +254,8 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
       })
   }, [dataSource, requestKey])
 
-  // Typed text (search and text filters) waits for typing to stop; anything else, including
-  // clearing text, fetches at once. A fetch already in flight is stale once typing starts.
+  // Text the user typed (search and text filters) waits for typing to stop; anything else, including
+  // clearing text and text the parent sets, fetches at once. A fetch in flight is stale once typing starts.
   const typed: Record<string, string> = { '': search }
   for (const [columnId, value] of Object.entries(filters)) {
     if (typeof value === 'string') typed[columnId] = value
@@ -263,7 +267,11 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     const previous = lastTypedRef.current
     const current: Record<string, string> = JSON.parse(typedKey)
     lastTypedRef.current = current
-    const typedText = Object.entries(current).some(([key, value]) => value !== '' && value !== previous[key])
+    const typedByUser = typedByUserRef.current
+    typedByUserRef.current = new Set()
+    const typedText = Object.entries(current).some(
+      ([key, value]) => value !== '' && value !== previous[key] && typedByUser.has(key),
+    )
     if (!typedText) {
       runServerFetch()
       return
@@ -351,6 +359,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   const setFilter = useCallback(
     (columnId: string, value: FilterValue) => {
+      if (typeof value === 'string') typedByUserRef.current.add(columnId)
       updateFilters((current) => ({ ...current, [columnId]: value }))
       resetPage()
     },

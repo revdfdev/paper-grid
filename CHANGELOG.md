@@ -40,8 +40,8 @@
   rows on the backend, clear the selection (`ref.clearSelection()` or a
   controlled `selectedRowIds`).
 - Server mode waits 300ms after typing in search or text filters before
-  fetching, and ignores a fetch that was already running. Checkbox filters
-  and clearing text fetch at once.
+  fetching, and ignores a fetch that was already running. Checkbox filters,
+  clearing text and text filters set by the parent fetch at once.
 - While the grid shows an error, the footer (count, range and page controls)
   is hidden instead of showing the last good load's numbers.
 - Server mode no longer fetches again when the parent re-renders with equal

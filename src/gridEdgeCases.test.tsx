@@ -508,3 +508,18 @@ describe('page size picker with a parent that applies the page later', () => {
     expect(onPageChange.mock.calls).toEqual([[1]])
   })
 })
+
+describe('text filter set by the parent', () => {
+  it('fetches at once, without the typing wait', async () => {
+    const fetchPage = vi.fn(() => Promise.resolve({ items: makeRows(3), totalCount: 3 }))
+    const props = { columns, getRowId: (r: Row) => r.id, dataSource: { fetchPage }, onFiltersChange: () => {} }
+    const { rerender } = render(<PaperGrid<Row> {...props} filters={{}} />)
+    await screen.findByText('Row 01')
+    fetchPage.mockClear()
+
+    rerender(<PaperGrid<Row> {...props} filters={{ name: 'Acme' }} />)
+    await act(async () => {})
+
+    expect(fetchPage).toHaveBeenCalledWith(expect.objectContaining({ filters: { name: 'Acme' } }))
+  })
+})
