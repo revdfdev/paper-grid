@@ -59,6 +59,19 @@ describe('insights dialog with an empty result', () => {
 
     expect(await screen.findByText('No values to show.')).toBeInTheDocument()
   })
+
+  it('draws a curve from mean and spread when the backend sends no buckets', async () => {
+    const numeric: ColumnDef<Row & { mrp: number }>[] = [
+      { columnId: 'mrp', name: 'MRP', dataType: 'number', render: (r) => String(r.mrp) },
+    ]
+    const runQuery = vi.fn().mockResolvedValue({ buckets: [], mean: 50, stdDev: 10, sampleSize: 200 })
+    render(<ChartInsightsDialog open onOpenChange={() => {}} columns={numeric} runQuery={runQuery} insights={{}} />)
+    fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'distribution:mrp' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Curve' }))
+
+    expect(await screen.findByRole('img', { name: 'Distribution chart' })).toBeInTheDocument()
+    expect(screen.queryByText('No values to show.')).toBeNull()
+  })
 })
 
 describe('insights from rows', () => {

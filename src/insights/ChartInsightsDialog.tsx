@@ -130,6 +130,10 @@ export function ChartInsightsDialog<T>({
           : 'Count of rows'
         : `${agg === 'sum' ? 'Sum' : 'Average'} of ${metricColumn?.name ?? ''}${groupColumn ? ` by ${groupColumn.name}` : ''}`
 
+  // A curve can be drawn from mean and spread alone; every other chart needs buckets.
+  const nothingToDraw =
+    result !== null && result.buckets.length === 0 && !(kind === 'bellCurve' && (result.sampleSize ?? 0) > 0)
+
   const handleSave = () => {
     if (!query) return
     const config: SavedChartConfig = { title, kind, query }
@@ -228,7 +232,7 @@ export function ChartInsightsDialog<T>({
                     Retry
                   </button>
                 </div>
-              ) : result && result.buckets.length === 0 ? (
+              ) : nothingToDraw ? (
                 <div className="flex flex-1 items-center justify-center text-sm text-base-content/50">
                   No values to show.
                 </div>
