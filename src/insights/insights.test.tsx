@@ -24,6 +24,34 @@ describe('insights dialog', () => {
   })
 })
 
+describe('insights dialog with no query to run', () => {
+  const withNumber: ColumnDef<Row & { mrp: number }>[] = [
+    { columnId: 'name', name: 'Name', render: (r) => r.name },
+    { columnId: 'mrp', name: 'MRP', dataType: 'number', render: (r) => String(r.mrp) },
+  ]
+
+  it('drops the old error when the chart has nothing to query yet', async () => {
+    const runQuery = vi.fn().mockRejectedValue(new Error('Aggregate endpoint is down'))
+    render(<ChartInsightsDialog open onOpenChange={() => {}} columns={withNumber} runQuery={runQuery} insights={{}} />)
+    await screen.findByText('Aggregate endpoint is down')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Curve' }))
+
+    expect(screen.queryByText('Aggregate endpoint is down')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('stops loading when the chart has nothing to query yet', async () => {
+    const runQuery = vi.fn().mockReturnValue(new Promise(() => {}))
+    render(<ChartInsightsDialog open onOpenChange={() => {}} columns={withNumber} runQuery={runQuery} insights={{}} />)
+    await screen.findByText('Loading…')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Curve' }))
+
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+})
+
 describe('insights from rows', () => {
   interface Priced {
     id: number

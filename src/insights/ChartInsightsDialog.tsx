@@ -78,6 +78,8 @@ export function ChartInsightsDialog<T>({
   useEffect(() => {
     if (!open || !query) {
       setResult(null)
+      setQueryError(null)
+      setIsLoading(false)
       return
     }
     let cancelled = false
