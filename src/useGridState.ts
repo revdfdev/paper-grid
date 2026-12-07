@@ -43,6 +43,7 @@ export interface UseGridStateOptions<T> {
   activeSheet?: string
   onSheetChange?: (sheetId: string) => void
   propIsLoading?: boolean
+  propIsFetching?: boolean
   propIsError?: boolean
   propError?: unknown
   initialPreferences?: GridPreferences
@@ -81,7 +82,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   )
   const [sort, setSort] = useState<SortState | null>(null)
   const [internalFilters, setInternalFilters] = useState<Record<string, FilterValue>>({})
-  const [search, setSearch] = useState('')
+  const [search, setSearchState] = useState('')
   const [internalPage, setInternalPage] = useState(1)
   const [internalPageSize, setInternalPageSize] = useState(defaultPageSize)
   const [density, setDensity] = useState<Density>(initialPreferences?.density ?? defaultDensity)
@@ -95,6 +96,13 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     [controlledSelectedRowIds, internalSelectedRowIds],
   )
 
+  // Latest filters and selection, so several changes in one event build on each other in both
+  // controlled and uncontrolled mode. Synced from props/state on every render.
+  const filtersRef = useRef(filters)
+  filtersRef.current = filters
+  const selectionRef = useRef(selectedRowIds)
+  selectionRef.current = selectedRowIds
+
   const setPage = useCallback(
     (next: number) => {
       if (controlledPage === undefined) setInternalPage(next)
@@ -103,21 +111,43 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     [controlledPage, onPageChange],
   )
 
+  // Changing what the grid shows (sort, filters, search, page size, sheet) starts at page 1.
+  const resetPage = useCallback(() => {
+    if (page !== 1) setPage(1)
+  }, [page, setPage])
+
   const setPageSize = useCallback(
     (next: number) => {
       if (controlledPageSize === undefined) setInternalPageSize(next)
       onPageSizeChange?.(next)
+      resetPage()
     },
-    [controlledPageSize, onPageSizeChange],
+    [controlledPageSize, onPageSizeChange, resetPage],
   )
+
+  const setSearch = useCallback(
+    (next: string) => {
+      setSearchState(next)
+      resetPage()
+    },
+    [resetPage],
+  )
+
+  const previousSheetRef = useRef(activeSheet)
+  useEffect(() => {
+    if (previousSheetRef.current === activeSheet) return
+    previousSheetRef.current = activeSheet
+    resetPage()
+  }, [activeSheet, resetPage])
 
   const updateFilters = useCallback(
     (updater: (current: Record<string, FilterValue>) => Record<string, FilterValue>) => {
-      const next = updater(filters)
+      const next = updater(filtersRef.current)
+      filtersRef.current = next
       if (controlledFilters === undefined) setInternalFilters(next)
       onFiltersChange?.(next)
     },
-    [controlledFilters, filters, onFiltersChange],
+    [controlledFilters, onFiltersChange],
   )
 
   const [serverItems, setServerItems] = useState<T[]>([])
@@ -125,17 +155,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   const [serverLoading, setServerLoading] = useState(false)
   const [serverError, setServerError] = useState<unknown>(null)
   const requestIdRef = useRef(0)
-  const mountedRef = useRef(false)
 
-  // Any change that should move the server/client view back to page 1.
-  useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true
-      return
-    }
-    setPage(1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sort, filters, search, activeSheet, pageSize])
 
   const orderedColumns = useMemo(() => {
     const byId = new Map(columns.map((c) => [c.columnId, c]))
@@ -232,7 +252,9 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     return clientFiltered.slice(start, start + pageSize)
   }, [dataSource, serverItems, clientFiltered, page, pageSize])
 
-  const isLoading = dataSource ? serverLoading : Boolean(options.propIsLoading)
+  // Server mode: a reload with rows already on screen is a refetch, not a first load.
+  const isLoading = dataSource ? serverLoading && serverItems.length === 0 : Boolean(options.propIsLoading)
+  const isFetching = dataSource ? serverLoading && serverItems.length > 0 : Boolean(options.propIsFetching)
   const isError = dataSource ? serverError !== null : Boolean(options.propIsError)
   const error = dataSource ? serverError : options.propError
 
@@ -243,15 +265,17 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
         if (current.direction === 'asc') return { field: columnId, direction: 'desc' }
         return null
       })
+      resetPage()
     },
-    [],
+    [resetPage],
   )
 
   const setFilter = useCallback(
     (columnId: string, value: FilterValue) => {
       updateFilters((current) => ({ ...current, [columnId]: value }))
+      resetPage()
     },
-    [updateFilters],
+    [updateFilters, resetPage],
   )
 
   const clearFilter = useCallback(
@@ -261,14 +285,15 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
         delete next[columnId]
         return next
       })
+      resetPage()
     },
-    [updateFilters],
+    [updateFilters, resetPage],
   )
 
   const clearAllFilters = useCallback(() => {
     updateFilters(() => ({}))
     setSearch('')
-  }, [updateFilters])
+  }, [updateFilters, setSearch])
 
   const toggleColumnVisible = useCallback((columnId: string) => {
     setHiddenColumnIds((current) => {
@@ -291,8 +316,9 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     })
   }, [])
 
-  const updateSelection = useCallback(
+  const setSelection = useCallback(
     (next: Set<RowId>) => {
+      selectionRef.current = next
       if (controlledSelectedRowIds === undefined) setInternalSelectedRowIds(next)
       if (onSelectionChange) {
         const source = dataSource ? serverItems : rows ?? []
@@ -308,22 +334,23 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   const toggleRowSelected = useCallback(
     (rowId: RowId) => {
       if (rowSelection === 'none') return
+      const current = selectionRef.current
       const next =
         rowSelection === 'single'
-          ? selectedRowIds.has(rowId)
+          ? current.has(rowId)
             ? new Set<RowId>()
             : new Set<RowId>([rowId])
-          : new Set(selectedRowIds)
+          : new Set(current)
       if (rowSelection !== 'single') {
         if (next.has(rowId)) next.delete(rowId)
         else next.add(rowId)
       }
-      updateSelection(next)
+      setSelection(next)
     },
-    [rowSelection, selectedRowIds, updateSelection],
+    [rowSelection, setSelection],
   )
 
-  const clearSelection = useCallback(() => updateSelection(new Set()), [updateSelection])
+  const clearSelection = useCallback(() => setSelection(new Set()), [setSelection])
 
   const api = useMemo<PaperGridApi<T>>(
     () => ({
@@ -362,10 +389,12 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
     density,
     setDensity,
     selectedRowIds,
+    setSelection,
     toggleRowSelected,
     pageRows,
     totalCount,
     isLoading,
+    isFetching,
     isError,
     error,
     api,

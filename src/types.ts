@@ -161,7 +161,10 @@ export interface PaperGridProps<T> {
 
   toolbar?: ReactNode
 
+  /** First load: skeleton rows replace the body. */
   isLoading?: boolean
+  /** Refresh with rows already shown: rows stay and a progress bar shows. */
+  isFetching?: boolean
   isError?: boolean
   error?: unknown
   onRetry?: () => void

@@ -18,6 +18,7 @@ export function GridBody<T>({
   rows,
   getRowId,
   isLoading,
+  skeletonRows,
   isError,
   error,
   onRetry,
@@ -41,6 +42,7 @@ export function GridBody<T>({
   rows: T[]
   getRowId: (row: T) => RowId
   isLoading: boolean
+  skeletonRows: number
   isError: boolean
   error: unknown
   onRetry?: () => void
@@ -64,13 +66,18 @@ export function GridBody<T>({
 
   if (isLoading) {
     return (
-      <tbody>
-        <tr>
-          <td colSpan={colSpan} className="p-8 text-center">
-            <span className="loading loading-spinner loading-sm text-base-content/60" />
-            <span className="ml-2 text-sm text-base-content/60">Loading...</span>
-          </td>
-        </tr>
+      <tbody aria-busy="true">
+        {Array.from({ length: skeletonRows }, (_, i) => (
+          <tr key={i}>
+            {rowSelection !== 'none' ? <td className={`${cellPad} w-10 border-b border-base-300`} /> : null}
+            {showRowNumbers ? <td className={`${cellPad} w-10 border-b border-base-300`} /> : null}
+            {columns.map((column) => (
+              <td key={column.columnId} className={`${cellPad} border-b border-base-300`}>
+                <div className="skeleton h-3.5 w-full max-w-40" />
+              </td>
+            ))}
+          </tr>
+        ))}
       </tbody>
     )
   }

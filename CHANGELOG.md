@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.1
+
+- With `rowSelection="single"` the header now has a cell above the radio
+  column; before, every header sat one column left of its data.
+- Select all on the page selects (or clears) every row; it changed only the
+  last row in 0.2.0.
+- A controlled `page` no longer jumps to 1 when the parent re-renders with a
+  new but equal `filters` object. Sorting, searching, filtering, changing the
+  page size or the sheet still go back to page 1. When the parent changes
+  controlled `filters` itself, the page is left to the parent.
+- Several filter changes in one event all apply.
+- First load shows skeleton rows under the real header instead of a
+  "Loading..." row (as many as the page size, up to 10).
+- New `isFetching` prop: while data refreshes, rows stay visible and a thin
+  progress bar shows under the toolbar. In server mode (`dataSource`) a reload
+  with rows on screen does the same instead of blanking the table.
+- Unit tests (`npm test`, Vitest).
+
+## 0.2.0
+
+- Controlled props: `page`/`onPageChange`, `pageSize`/`onPageSizeChange`,
+  `filters`/`onFiltersChange`, `selectedRowIds`/`onSelectionChange`. Each is
+  uncontrolled when its value prop is omitted.
+- `onSheetAdd` shows an add button in the sheet tabs.
+- `toolbar` slot for extra toolbar content.
+
 ## 0.1.2
 
 - The `density` prop now sets the starting density; it was ignored before.

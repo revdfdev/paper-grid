@@ -54,6 +54,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
     onSheetAdd,
     toolbar,
     isLoading,
+    isFetching,
     isError,
     error,
     onRetry,
@@ -95,6 +96,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
     activeSheet,
     onSheetChange,
     propIsLoading: isLoading,
+    propIsFetching: isFetching,
     propIsError: isError,
     propError: error,
     initialPreferences,
@@ -112,11 +114,12 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
     state.pageRows.length > 0 && state.pageRows.every((row) => state.selectedRowIds.has(getRowId(row)))
 
   const toggleSelectAllOnPage = () => {
+    const next = new Set(state.selectedRowIds)
     for (const row of state.pageRows) {
-      const rowId = getRowId(row)
-      const isSelected = state.selectedRowIds.has(rowId)
-      if (allSelected ? isSelected : !isSelected) state.toggleRowSelected(rowId)
+      if (allSelected) next.delete(getRowId(row))
+      else next.add(getRowId(row))
     }
+    state.setSelection(next)
   }
 
   const colSpan =
@@ -183,6 +186,12 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
             toolbar={toolbar}
           />
 
+          <div className="h-0.5">
+            {state.isFetching ? (
+              <progress className="progress progress-primary block h-0.5 w-full" aria-label="Refreshing" />
+            ) : null}
+          </div>
+
           <div className="overflow-x-auto">
             <DndContext sensors={dndSensors} onDragEnd={handleColumnDragEnd}>
               <table className="w-full min-w-max border-separate border-spacing-0">
@@ -206,6 +215,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
                   rows={state.pageRows}
                   getRowId={getRowId}
                   isLoading={state.isLoading}
+                  skeletonRows={Math.min(state.pageSize, 10)}
                   isError={state.isError}
                   error={state.error}
                   onRetry={onRetry ?? (dataSource ? state.api.refreshData : undefined)}
