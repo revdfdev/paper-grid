@@ -28,7 +28,10 @@
   spinning forever. Averages and distributions skip blank and non-numeric
   values, and distribution bins start at the real minimum.
 - When rows shrink below the current page, the page moves to the last page
-  (client and server mode). A controlled page is not moved while loading.
+  (client and server mode). In client mode neither the page nor the
+  selection is changed while loading, while showing an error, or before
+  `rows` has had any rows, so a page and selection restored from the URL
+  survive until the data arrives.
 - Client mode drops selected ids whose rows are gone. Server mode keeps
   selected rows from other pages and passes them to actions.
 - Server mode waits 300ms after typing in search or text filters before

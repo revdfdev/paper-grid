@@ -283,10 +283,17 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   const totalCount = dataSource ? serverTotal : clientFiltered.length
 
+  // Client mode: rows are there once they have loaded at least once and no load or error is
+  // showing. Before that, an empty `rows` is not "everything was deleted", so a restored page
+  // and selection stay as they are.
+  const [hadRows, setHadRows] = useState(false)
+  if (!hadRows && rows && rows.length > 0) setHadRows(true)
+  const clientRowsReady =
+    !dataSource && !options.propIsLoading && !options.propIsError && (hadRows || (rows?.length ?? 0) > 0)
+
   // Client mode: a page past the end (rows shrank) shows the last page and moves the page there.
-  // Not while loading, when the rows are not there yet.
   const lastPage = Math.max(1, Math.ceil(totalCount / pageSize))
-  const shownPage = !dataSource && !options.propIsLoading ? Math.min(page, lastPage) : page
+  const shownPage = clientRowsReady ? Math.min(page, lastPage) : page
   useEffect(() => {
     if (shownPage !== page) setPage(shownPage)
   }, [shownPage, page, setPage])
@@ -392,12 +399,12 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
 
   // Client mode: rows that left `rows` (deleted, filtered out by the parent) leave the selection.
   useEffect(() => {
-    if (dataSource || !rows || options.propIsLoading) return
+    if (!rows || !clientRowsReady) return
     const present = new Set(rows.map(getRowId))
     const current = Array.from(selectedRowIds)
     if (current.every((id) => present.has(id))) return
     setSelection(new Set(current.filter((id) => present.has(id))))
-  }, [dataSource, rows, options.propIsLoading, getRowId, setSelection, selectedRowIds])
+  }, [rows, clientRowsReady, getRowId, setSelection, selectedRowIds])
 
   const toggleRowSelected = useCallback(
     (rowId: RowId) => {

@@ -237,3 +237,36 @@ describe('changes the parent refuses', () => {
     expect(onFiltersChange).toHaveBeenLastCalledWith({ code: 'b' })
   })
 })
+
+describe('client mode before the data is there', () => {
+  it('keeps a restored page and selection while rows are still empty', () => {
+    const onPageChange = vi.fn()
+    const onSelectionChange = vi.fn()
+    const props = { rowSelection: 'multi' as const, page: 4, selectedRowIds: [35], onPageChange, onSelectionChange }
+    const { rerender } = render(grid({ ...props, rows: [] }))
+    rerender(grid({ ...props, rows: makeRows(40) }))
+
+    expect(onPageChange).not.toHaveBeenCalled()
+    expect(onSelectionChange).not.toHaveBeenCalled()
+  })
+
+  it('keeps a restored page and selection while the grid shows an error', () => {
+    const onPageChange = vi.fn()
+    const onSelectionChange = vi.fn()
+    const props = { rowSelection: 'multi' as const, page: 4, selectedRowIds: [35], onPageChange, onSelectionChange }
+    const { rerender } = render(grid({ ...props, rows: makeRows(40) }))
+    rerender(grid({ ...props, rows: [], isError: true, error: new Error('down') }))
+
+    expect(onPageChange).not.toHaveBeenCalled()
+    expect(onSelectionChange).not.toHaveBeenCalled()
+  })
+
+  it('clears the selection when every loaded row is deleted', () => {
+    const onSelectionChange = vi.fn()
+    const props = { rowSelection: 'multi' as const, selectedRowIds: [2], onSelectionChange }
+    const { rerender } = render(grid({ ...props, rows: makeRows(3) }))
+    rerender(grid({ ...props, rows: [] }))
+
+    expect(onSelectionChange).toHaveBeenLastCalledWith([], [])
+  })
+})
