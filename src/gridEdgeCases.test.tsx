@@ -442,3 +442,13 @@ describe('server fetch on parent re-render', () => {
     expect(fetchPage).not.toHaveBeenCalled()
   })
 })
+
+describe('footer range past the last page', () => {
+  it('shows an empty range, not a backwards one', async () => {
+    const fetchPage = vi.fn().mockResolvedValue({ items: [], totalCount: 30 })
+    render(<PaperGrid<Row> columns={columns} getRowId={(r) => r.id} page={10} dataSource={{ fetchPage }} />)
+
+    expect(await screen.findByText('0 of 30')).toBeInTheDocument()
+    expect(screen.queryByText(/91-30/)).toBeNull()
+  })
+})

@@ -21,8 +21,10 @@ export function GridPagination({
   if (totalCount === 0) return null
 
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize))
-  const start = totalCount === 0 ? 0 : (page - 1) * pageSize + 1
+  const start = (page - 1) * pageSize + 1
   const end = Math.min(totalCount, page * pageSize)
+  // A page past the end (rows removed while the page stayed) has no rows to count.
+  const range = start > totalCount ? '0' : `${start}-${end}`
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-base-300 bg-base-100 px-3 py-2 text-sm">
@@ -48,7 +50,7 @@ export function GridPagination({
 
       <div className="flex items-center gap-3">
         <span className="whitespace-nowrap font-mono tabular-nums text-base-content/60">
-          {start}-{end} of {totalCount}
+          {range} of {totalCount}
         </span>
         <div className="flex items-center gap-1">
           <button
