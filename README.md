@@ -24,6 +24,8 @@ fought out of someone else's defaults.
 npm install @revdfdev/paper-grid
 ```
 
+Live demo: https://revdfdev.github.io/paper-grid/
+
 Your app needs Tailwind CSS 4 + DaisyUI 5 for its theme tokens
 (`bg-base-100`, `text-primary`, etc.). Let your Tailwind build compile the
 grid's classes too, by adding an `@source` line to your main CSS file (the path
