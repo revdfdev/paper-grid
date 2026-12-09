@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { ChartLegend } from './ChartLegend.js'
 import { ChartTooltip } from './ChartTooltip.js'
 import { CHART_INK, categoricalColor, SEQUENTIAL_BLUE, type ColorScheme } from './palette.js'
 import { formatCompactNumber, linearScale, niceTicks } from './scale.js'
 import type { AggregateBucket } from './types.js'
+import { useContainerWidth } from './useContainerWidth.js'
 
 export interface LineChartSeries {
   id: string
@@ -33,22 +34,8 @@ export function PaperLineChart({
   valueFormatter = formatCompactNumber,
   className,
 }: PaperLineChartProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const [width, setWidth] = useState(480)
+  const { ref: containerRef, width } = useContainerWidth(480)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
-
-  useEffect(() => {
-    const el = containerRef.current
-    if (!el) return
-    const sync = () => {
-      if (el.clientWidth > 0) setWidth(el.clientWidth)
-    }
-    sync()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(sync)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
 
   const resolvedSeries: LineChartSeries[] = series ?? [{ id: 'value', label: 'Value', buckets: buckets ?? [] }]
   const keys = resolvedSeries[0]?.buckets.map((b) => b.key) ?? []
@@ -93,9 +80,6 @@ export function PaperLineChart({
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label="Line chart"
-        ref={(el) => {
-          if (el) setWidth(el.clientWidth)
-        }}
       >
         <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
           {ticks.map((tick) => (

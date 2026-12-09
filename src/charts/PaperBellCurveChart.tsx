@@ -4,6 +4,7 @@ import { CHART_INK, SEQUENTIAL_BLUE, type ColorScheme } from './palette.js'
 import { formatCompactNumber, linearScale, niceTicks } from './scale.js'
 import { roundedBarPath } from './shapes.js'
 import type { AggregateBucket } from './types.js'
+import { useContainerWidth } from './useContainerWidth.js'
 
 export interface PaperBellCurveChartProps {
   mean: number
@@ -39,7 +40,7 @@ export function PaperBellCurveChart({
   valueFormatter = formatCompactNumber,
   className,
 }: PaperBellCurveChartProps) {
-  const [width, setWidth] = useState(480)
+  const { ref: containerRef, width } = useContainerWidth(480)
   const [hoverX, setHoverX] = useState<number | null>(null)
   const ink = CHART_INK[colorScheme]
   const color = SEQUENTIAL_BLUE[450]
@@ -73,22 +74,19 @@ export function PaperBellCurveChart({
   const handleMove = (event: React.MouseEvent<SVGRectElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
     const relativeX = event.clientX - bounds.left
-    setHoverX(domainMin + (relativeX / plotWidth) * (domainMax - domainMin))
+    setHoverX(domainMin + (relativeX / Math.max(bounds.width, 1)) * (domainMax - domainMin))
   }
 
   const hoverY = hoverX !== null ? normalPdf(hoverX, mean, safeStdDev) * sampleSize * binWidth : null
 
   return (
-    <div className={['relative', className].filter(Boolean).join(' ')}>
+    <div ref={containerRef} className={['relative', className].filter(Boolean).join(' ')}>
       <svg
         width="100%"
         height={height}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label="Distribution chart"
-        ref={(el) => {
-          if (el) setWidth(el.clientWidth)
-        }}
       >
         <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
           {ticks.map((tick) => (

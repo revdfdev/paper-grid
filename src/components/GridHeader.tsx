@@ -187,6 +187,7 @@ export function GridHeader<T>({
         onFilterChange={onFilterChange}
         showRowNumbers={showRowNumbers}
         rowSelectionColumn={rowSelection !== 'none'}
+        pinnedLayout={pinnedLayout}
         portal={portal}
       />
     </thead>

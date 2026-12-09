@@ -5,6 +5,7 @@ import { CHART_INK, categoricalColor, SEQUENTIAL_BLUE, type ColorScheme } from '
 import { formatCompactNumber, linearScale, niceTicks } from './scale.js'
 import { roundedBarPath, roundedHorizontalBarPath } from './shapes.js'
 import type { AggregateBucket } from './types.js'
+import { useContainerWidth } from './useContainerWidth.js'
 
 export interface BarChartSeries {
   id: string
@@ -41,7 +42,7 @@ export function PaperBarChart({
   valueFormatter = formatCompactNumber,
   className,
 }: PaperBarChartProps) {
-  const [width, setWidth] = useState(480)
+  const { ref: containerRef, width } = useContainerWidth(480)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
 
   const resolvedSeries: BarChartSeries[] = series ?? [{ id: 'value', label: 'Value', buckets: buckets ?? [] }]
@@ -80,10 +81,8 @@ export function PaperBarChart({
 
   return (
     <div
+      ref={containerRef}
       className={['relative', className].filter(Boolean).join(' ')}
-      ref={(el) => {
-        if (el) setWidth(el.clientWidth)
-      }}
     >
       <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Bar chart">
         <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
@@ -129,7 +128,7 @@ export function PaperBarChart({
             })
 
             return (
-              <g key={key}>
+              <g key={`${key}-${keyIndex}`}>
                 {segments.map((segment) => {
                   if (segment.value <= 0 && isStacked) return null
                   const isLastSegment = isStacked && segment.seriesIndex === resolvedSeries.length - 1

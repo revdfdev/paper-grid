@@ -269,6 +269,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
               columnChooser={columnChooser}
               columns={state.orderedColumns}
               hiddenColumnIds={state.hiddenColumnIds}
+              portal={!inDialog}
               onToggleColumn={state.toggleColumnVisible}
             />
           </div>

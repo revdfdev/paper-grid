@@ -7,12 +7,14 @@ export function GridRail<T>({
   columnChooser,
   columns,
   hiddenColumnIds,
+  portal = true,
   onToggleColumn,
 }: {
   onOpenInsights?: () => void
   columnChooser: boolean
   columns: ColumnDef<T>[]
   hiddenColumnIds: Set<string>
+  portal?: boolean
   onToggleColumn: (columnId: string) => void
 }) {
   if (!onOpenInsights && !columnChooser) return null
@@ -32,7 +34,7 @@ export function GridRail<T>({
         </div>
       ) : null}
       {columnChooser ? (
-        <ColumnChooser columns={columns} hiddenColumnIds={hiddenColumnIds} onToggle={onToggleColumn} iconOnly />
+        <ColumnChooser columns={columns} hiddenColumnIds={hiddenColumnIds} portal={portal} onToggle={onToggleColumn} iconOnly />
       ) : null}
     </div>
   )

@@ -7,11 +7,13 @@ export function ColumnChooser<T>({
   hiddenColumnIds,
   onToggle,
   iconOnly = false,
+  portal = true,
 }: {
   columns: ColumnDef<T>[]
   hiddenColumnIds: Set<string>
   onToggle: (columnId: string) => void
   iconOnly?: boolean
+  portal?: boolean
 }) {
   const trigger = iconOnly ? (
     <button
@@ -28,6 +30,34 @@ export function ColumnChooser<T>({
     </button>
   )
 
+  const content = (
+    <Popover.Content
+      align="start"
+      side={iconOnly ? 'left' : 'bottom'}
+      sideOffset={6}
+      className="z-[60] w-56 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
+    >
+      <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-base-content/50">
+        Visible columns
+      </p>
+      <ul className="flex flex-col">
+        {columns.map((column) => (
+          <li key={column.columnId}>
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-base-200">
+              <input
+                type="checkbox"
+                className="checkbox checkbox-sm"
+                checked={!hiddenColumnIds.has(column.columnId)}
+                onChange={() => onToggle(column.columnId)}
+              />
+              <span className="truncate">{column.name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </Popover.Content>
+  )
+
   return (
     <Popover.Root>
       {iconOnly ? (
@@ -37,33 +67,7 @@ export function ColumnChooser<T>({
       ) : (
         <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       )}
-      <Popover.Portal>
-        <Popover.Content
-          align="start"
-          side={iconOnly ? 'left' : 'bottom'}
-          sideOffset={6}
-          className="z-50 w-56 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
-        >
-          <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-base-content/50">
-            Visible columns
-          </p>
-          <ul className="flex flex-col">
-            {columns.map((column) => (
-              <li key={column.columnId}>
-                <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-base-200">
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm"
-                    checked={!hiddenColumnIds.has(column.columnId)}
-                    onChange={() => onToggle(column.columnId)}
-                  />
-                  <span className="truncate">{column.name}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </Popover.Content>
-      </Popover.Portal>
+      {portal ? <Popover.Portal>{content}</Popover.Portal> : content}
     </Popover.Root>
   )
 }

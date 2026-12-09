@@ -1,6 +1,13 @@
 import * as Popover from '@radix-ui/react-popover'
 import type { ColumnDef, FilterValue } from '../types.js'
 import { ChevronDown } from './icons.js'
+import type { PinnedLayout } from './pinnedOffsets.js'
+
+function pinnedFilterCellClass(pinned: ColumnDef<unknown>['pinned']) {
+  if (pinned === 'right') return 'sticky z-10 bg-base-100 shadow-[inset_1px_0_0_theme(colors.base-300)]'
+  if (pinned === 'left') return 'sticky z-10 bg-base-100 shadow-[inset_-1px_0_0_theme(colors.base-300)]'
+  return ''
+}
 
 /**
  * A real, always-visible filter row under the header — not a funnel icon
@@ -13,6 +20,7 @@ export function GridFilterRow<T>({
   onFilterChange,
   showRowNumbers,
   rowSelectionColumn,
+  pinnedLayout,
   portal = true,
 }: {
   columns: ColumnDef<T>[]
@@ -20,17 +28,34 @@ export function GridFilterRow<T>({
   onFilterChange: (columnId: string, value: FilterValue) => void
   showRowNumbers: boolean
   rowSelectionColumn: boolean
+  pinnedLayout?: PinnedLayout
   portal?: boolean
 }) {
   const hasAnyFilter = columns.some((c) => c.filter)
   if (!hasAnyFilter) return null
 
+  const stickyLeft = pinnedLayout?.hasLeftPinned
+
   return (
     <tr className="bg-base-100">
-      {rowSelectionColumn ? <td className="border-b border-base-300 px-3 py-1.5" /> : null}
-      {showRowNumbers ? <td className="border-b border-base-300 px-3 py-1.5" /> : null}
+      {rowSelectionColumn ? (
+        <td
+          style={stickyLeft ? { left: pinnedLayout.selectionLeft } : undefined}
+          className={`border-b border-base-300 px-3 py-1.5 ${stickyLeft ? 'sticky z-10 bg-base-100' : ''}`}
+        />
+      ) : null}
+      {showRowNumbers ? (
+        <td
+          style={stickyLeft ? { left: pinnedLayout.rowNumberLeft } : undefined}
+          className={`border-b border-base-300 px-3 py-1.5 ${stickyLeft ? 'sticky z-10 bg-base-100' : ''}`}
+        />
+      ) : null}
       {columns.map((column) => (
-        <td key={column.columnId} className="border-b border-base-300 px-2 py-1.5">
+        <td
+          key={column.columnId}
+          style={pinnedLayout?.offsets[column.columnId]}
+          className={`border-b border-base-300 px-2 py-1.5 ${pinnedFilterCellClass(column.pinned)}`}
+        >
           {column.filter?.type === 'text' ? (
             <input
               type="text"
