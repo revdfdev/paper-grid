@@ -23,6 +23,17 @@ function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
 }
 
 function donutSlicePath(cx: number, cy: number, outerR: number, innerR: number, startDeg: number, endDeg: number) {
+  if (endDeg - startDeg >= 359.99) {
+    return [
+      `M ${cx} ${cy - outerR}`,
+      `A ${outerR} ${outerR} 0 1 1 ${cx} ${cy + outerR}`,
+      `A ${outerR} ${outerR} 0 1 1 ${cx} ${cy - outerR}`,
+      `M ${cx} ${cy - innerR}`,
+      `A ${innerR} ${innerR} 0 1 0 ${cx} ${cy + innerR}`,
+      `A ${innerR} ${innerR} 0 1 0 ${cx} ${cy - innerR}`,
+      'Z',
+    ].join(' ')
+  }
   const largeArc = endDeg - startDeg > 180 ? 1 : 0
   const o1 = polarToCartesian(cx, cy, outerR, endDeg)
   const o2 = polarToCartesian(cx, cy, outerR, startDeg)

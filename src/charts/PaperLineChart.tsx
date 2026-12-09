@@ -66,9 +66,8 @@ export function PaperLineChart({
 
   const handleMove = (event: React.MouseEvent<SVGRectElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
-    const scaleX = bounds.width > 0 ? width / bounds.width : 1
-    const relativeX = (event.clientX - bounds.left) * scaleX - MARGIN.left
-    const index = Math.round((relativeX / Math.max(plotWidth, 1)) * Math.max(1, keys.length - 1))
+    const fraction = (event.clientX - bounds.left) / Math.max(bounds.width, 1)
+    const index = Math.round(fraction * Math.max(1, keys.length - 1))
     setHoverIndex(Math.min(Math.max(index, 0), keys.length - 1))
   }
 

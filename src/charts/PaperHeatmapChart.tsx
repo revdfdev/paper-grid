@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChartTooltip } from './ChartTooltip.js'
 import { CHART_INK, SEQUENTIAL_BLUE, type ColorScheme } from './palette.js'
 import { formatCompactNumber } from './scale.js'
+import { useContainerWidth } from './useContainerWidth.js'
 
 export interface HeatmapCell {
   row: string
@@ -38,34 +39,31 @@ export function PaperHeatmapChart({
   valueFormatter = formatCompactNumber,
   className,
 }: PaperHeatmapChartProps) {
-  const [width, setWidth] = useState(480)
+  const { ref: containerRef, width } = useContainerWidth(480)
   const [hover, setHover] = useState<{ row: string; col: string; value: number } | null>(null)
   const ink = CHART_INK[colorScheme]
 
   const valueByKey = new Map(cells.map((c) => [`${c.row}\u0000${c.col}`, c.value]))
   const maxValue = Math.max(...cells.map((c) => c.value), 0)
 
-  const plotWidth = width - ROW_LABEL_WIDTH
-  const plotHeight = height - COL_LABEL_HEIGHT
+  const plotWidth = Math.max(width - ROW_LABEL_WIDTH, 1)
+  const plotHeight = Math.max(height - COL_LABEL_HEIGHT, 1)
   const cellWidth = cols.length > 0 ? plotWidth / cols.length : 0
   const cellHeight = rows.length > 0 ? plotHeight / rows.length : 0
 
   return (
-    <div className={['relative', className].filter(Boolean).join(' ')}>
+    <div ref={containerRef} className={['relative', className].filter(Boolean).join(' ')}>
       <svg
         width="100%"
         height={height}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label="Heatmap"
-        ref={(el) => {
-          if (el) setWidth(el.clientWidth)
-        }}
       >
         <g transform={`translate(${ROW_LABEL_WIDTH},${COL_LABEL_HEIGHT})`}>
           {cols.map((col, colIndex) => (
             <text
-              key={col}
+              key={`${col}-${colIndex}`}
               x={colIndex * cellWidth + cellWidth / 2}
               y={-10}
               textAnchor="middle"
@@ -76,7 +74,7 @@ export function PaperHeatmapChart({
             </text>
           ))}
           {rows.map((row, rowIndex) => (
-            <text key={row} x={-8} y={rowIndex * cellHeight + cellHeight / 2} textAnchor="end" dominantBaseline="middle" fontSize={10} fill={ink.secondaryText}>
+            <text key={`${row}-${rowIndex}`} x={-8} y={rowIndex * cellHeight + cellHeight / 2} textAnchor="end" dominantBaseline="middle" fontSize={10} fill={ink.secondaryText}>
               {row}
             </text>
           ))}
@@ -88,7 +86,7 @@ export function PaperHeatmapChart({
               const isHovered = hover?.row === row && hover?.col === col
               return (
                 <rect
-                  key={`${row}-${col}`}
+                  key={`${row}-${rowIndex}-${col}-${colIndex}`}
                   x={colIndex * cellWidth + CELL_GAP / 2}
                   y={rowIndex * cellHeight + CELL_GAP / 2}
                   width={Math.max(0, cellWidth - CELL_GAP)}

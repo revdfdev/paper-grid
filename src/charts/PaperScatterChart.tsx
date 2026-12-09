@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChartTooltip } from './ChartTooltip.js'
 import { CHART_INK, SEQUENTIAL_BLUE, type ColorScheme } from './palette.js'
 import { formatCompactNumber, linearScale, niceTicks } from './scale.js'
+import { useContainerWidth } from './useContainerWidth.js'
 
 export interface ScatterPoint {
   x: number
@@ -32,7 +33,7 @@ export function PaperScatterChart({
   valueFormatter = formatCompactNumber,
   className,
 }: PaperScatterChartProps) {
-  const [width, setWidth] = useState(480)
+  const { ref: containerRef, width } = useContainerWidth(480)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   const ink = CHART_INK[colorScheme]
   const color = SEQUENTIAL_BLUE[450]
@@ -50,8 +51,10 @@ export function PaperScatterChart({
 
   const handleMove = (event: React.MouseEvent<SVGRectElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
-    const px = event.clientX - bounds.left
-    const py = event.clientY - bounds.top
+    const scaleX = bounds.width > 0 ? plotWidth / bounds.width : 1
+    const scaleY = bounds.height > 0 ? plotHeight / bounds.height : 1
+    const px = (event.clientX - bounds.left) * scaleX
+    const py = (event.clientY - bounds.top) * scaleY
     let nearest: number | null = null
     let nearestDist = Infinity
     points.forEach((p, i) => {
@@ -67,16 +70,13 @@ export function PaperScatterChart({
   }
 
   return (
-    <div className={['relative', className].filter(Boolean).join(' ')}>
+    <div ref={containerRef} className={['relative', className].filter(Boolean).join(' ')}>
       <svg
         width="100%"
         height={height}
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label="Scatter chart"
-        ref={(el) => {
-          if (el) setWidth(el.clientWidth)
-        }}
       >
         <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
           {yTicks.map((tick) => (
