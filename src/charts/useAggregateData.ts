@@ -40,8 +40,13 @@ export function useAggregateData(
       })
   }
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(run, [dataSource, queryKey])
+  useEffect(() => {
+    run()
+    return () => {
+      requestIdRef.current += 1
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataSource, queryKey])
 
   return { data, isLoading, isError: error !== null, error, refetch: run }
 }

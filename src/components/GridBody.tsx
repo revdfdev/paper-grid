@@ -3,8 +3,9 @@ import type { ColumnDef, CellPosition, Density, RowId, RowSelectionMode } from '
 import { AlertTriangle } from './icons.js'
 import { computePinnedLayout } from './pinnedOffsets.js'
 
-function pinnedClass(pinned: ColumnDef<unknown>['pinned'], isBody: boolean) {
-  const solidBg = isBody ? 'bg-base-100 group-hover:bg-base-200' : ''
+function pinnedClass(pinned: ColumnDef<unknown>['pinned'], isBody: boolean, selected = false) {
+  const selectedBg = selected ? 'bg-gradient-to-r from-primary/5 to-primary/5' : ''
+  const solidBg = isBody ? `bg-base-100 group-hover:bg-base-200 ${selectedBg}` : ''
   if (pinned === 'right') {
     return `sticky z-10 shadow-[inset_1px_0_0_theme(colors.base-300)] ${solidBg}`
   }
@@ -140,7 +141,7 @@ export function GridBody<T>({
             {rowSelection !== 'none' ? (
               <td
                 style={pinnedLayout.hasLeftPinned ? { left: pinnedLayout.selectionLeft } : undefined}
-                className={`${cellPad} w-10 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-100 group-hover:bg-base-200' : ''}`}
+                className={`${cellPad} w-10 ${pinnedLayout.hasLeftPinned ? `sticky z-10 bg-base-100 group-hover:bg-base-200 ${selected ? 'bg-gradient-to-r from-primary/5 to-primary/5' : ''}` : ''}`}
               >
                 <input
                   type={rowSelection === 'single' ? 'radio' : 'checkbox'}
@@ -154,7 +155,7 @@ export function GridBody<T>({
             {showRowNumbers ? (
               <td
                 style={pinnedLayout.hasLeftPinned ? { left: pinnedLayout.rowNumberLeft } : undefined}
-                className={`${cellPad} w-10 text-right font-mono text-xs text-base-content/40 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-100 group-hover:bg-base-200' : ''}`}
+                className={`${cellPad} w-10 text-right font-mono text-xs text-base-content/40 ${pinnedLayout.hasLeftPinned ? `sticky z-10 bg-base-100 group-hover:bg-base-200 ${selected ? 'bg-gradient-to-r from-primary/5 to-primary/5' : ''}` : ''}`}
               >
                 {startIndex + index + 1}
               </td>
@@ -174,7 +175,7 @@ export function GridBody<T>({
                     column.align === 'right' ? 'text-right font-mono tabular-nums' : 'text-left',
                     cellSelection ? 'cursor-cell' : '',
                     isSelectedCell ? 'ring-2 ring-inset ring-primary' : '',
-                    pinnedClass(column.pinned, true),
+                    pinnedClass(column.pinned, true, selected),
                   ].join(' ')}
                 >
                   <span data-cell-content className="inline-block max-w-full align-middle">

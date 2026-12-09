@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { PaperDonutChart } from '../charts/PaperDonutChart.js'
+import { PaperLineChart } from '../charts/PaperLineChart.js'
 import type { ColumnDef } from '../types.js'
 import { ChartInsightsDialog } from './ChartInsightsDialog.js'
 import { deriveAggregateFromRows } from './deriveFromRows.js'
@@ -137,5 +139,43 @@ describe('insights from rows', () => {
 
     expect(() => deriveAggregateFromRows(rows, priced, { metric: 'distribution:mrp' })).not.toThrow()
     capped.mockRestore()
+  })
+})
+
+describe('chart rendering and hover geometry', () => {
+  it('draws a closed ring path when a single donut slice is 100%', () => {
+    const { container } = render(<PaperDonutChart buckets={[{ key: 'Only', value: 42 }]} />)
+    const path = container.querySelector('svg path')
+    expect(path).not.toBeNull()
+    const d = path?.getAttribute('d') ?? ''
+    expect(d.match(/A /g)?.length).toBe(4)
+  })
+
+  it('maps PaperLineChart hover relative to plot rect width rather than SVG width', () => {
+    const { container } = render(
+      <PaperLineChart
+        buckets={[
+          { key: 'Jan', value: 10 },
+          { key: 'Feb', value: 20 },
+          { key: 'Mar', value: 30 },
+        ]}
+      />,
+    )
+    const hitRect = container.querySelector('svg rect[fill="transparent"]')
+    expect(hitRect).not.toBeNull()
+    vi.spyOn(hitRect!, 'getBoundingClientRect').mockReturnValue({
+      left: 100,
+      top: 0,
+      right: 300,
+      bottom: 200,
+      width: 200,
+      height: 200,
+      x: 100,
+      y: 0,
+      toJSON: () => {},
+    })
+    // Near the right edge of the plot rect (x=295 out of 100..300) -> should select the last bucket ('Mar').
+    fireEvent.mouseMove(hitRect!, { clientX: 295, clientY: 50 })
+    expect(screen.getByText('Value: 30')).toBeInTheDocument()
   })
 })
