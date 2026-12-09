@@ -51,13 +51,56 @@ export function MultiSelectFilter<T>({
   column,
   value,
   onChange,
+  portal = true,
 }: {
   column: ColumnDef<T>
   value: FilterValue | undefined
   onChange: (columnId: string, value: FilterValue) => void
+  portal?: boolean
 }) {
   const selected = Array.isArray(value) ? value : []
   const options = column.filter?.options ?? []
+
+  const content = (
+    <Popover.Content
+      align="start"
+      sideOffset={6}
+      className="z-[60] w-56 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
+    >
+      <ul className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+        {options.map((option) => {
+          const checked = selected.includes(option.value)
+          return (
+            <li key={option.value}>
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-base-200">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-sm"
+                  checked={checked}
+                  onChange={() =>
+                    onChange(
+                      column.columnId,
+                      checked ? selected.filter((v) => v !== option.value) : [...selected, option.value],
+                    )
+                  }
+                />
+                <span className="truncate">{option.label}</span>
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+      {selected.length > 0 ? (
+        <button
+          type="button"
+          onClick={() => onChange(column.columnId, [])}
+          className="btn btn-ghost btn-xs mt-1 w-full"
+        >
+          Clear
+        </button>
+      ) : null}
+    </Popover.Content>
+  )
 
   return (
     <Popover.Root>
@@ -72,46 +115,7 @@ export function MultiSelectFilter<T>({
           <ChevronDown className="size-3.5 text-base-content/40" />
         </button>
       </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="start"
-          sideOffset={6}
-          className="z-50 w-56 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
-        >
-          <ul className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
-            {options.map((option) => {
-              const checked = selected.includes(option.value)
-              return (
-                <li key={option.value}>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-base-200">
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-sm"
-                      checked={checked}
-                      onChange={() =>
-                        onChange(
-                          column.columnId,
-                          checked ? selected.filter((v) => v !== option.value) : [...selected, option.value],
-                        )
-                      }
-                    />
-                    <span className="truncate">{option.label}</span>
-                  </label>
-                </li>
-              )
-            })}
-          </ul>
-          {selected.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => onChange(column.columnId, [])}
-              className="btn btn-ghost btn-xs mt-1 w-full"
-            >
-              Clear
-            </button>
-          ) : null}
-        </Popover.Content>
-      </Popover.Portal>
+      {portal ? <Popover.Portal>{content}</Popover.Portal> : content}
     </Popover.Root>
   )
 }

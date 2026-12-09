@@ -34,7 +34,7 @@ export function ChartFilterBar<T>({
               aria-label={`Filter ${column.name}`}
             />
           ) : (
-            <MultiSelectFilter column={column} value={filters[column.columnId]} onChange={onFilterChange} />
+            <MultiSelectFilter column={column} value={filters[column.columnId]} onChange={onFilterChange} portal={false} />
           )}
         </div>
       ))}
