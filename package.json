@@ -3,6 +3,7 @@
   "version": "0.2.6",
   "description": "A full-featured React data grid plus a backend-driven chart/BI library — sorting, filtering, pagination, column pin/reorder/chooser, row/cell selection, sheets, row-action and icon rails, and a free-form chart-insights builder. Styled with Tailwind CSS and DaisyUI.",
   "license": "MIT",
+  "repository": "github:revdfdev/paper-grid",
   "author": "revdfdev",
   "type": "module",
   "main": "./dist/index.cjs",
