@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChartLegend } from './ChartLegend.js'
 import { ChartTooltip } from './ChartTooltip.js'
 import { CHART_INK, categoricalColor, SEQUENTIAL_BLUE, type ColorScheme } from './palette.js'
@@ -37,6 +37,19 @@ export function PaperLineChart({
   const [width, setWidth] = useState(480)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
 
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const sync = () => {
+      if (el.clientWidth > 0) setWidth(el.clientWidth)
+    }
+    sync()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(sync)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
   const resolvedSeries: LineChartSeries[] = series ?? [{ id: 'value', label: 'Value', buckets: buckets ?? [] }]
   const keys = resolvedSeries[0]?.buckets.map((b) => b.key) ?? []
   const ink = CHART_INK[colorScheme]
@@ -66,8 +79,9 @@ export function PaperLineChart({
 
   const handleMove = (event: React.MouseEvent<SVGRectElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect()
-    const relativeX = event.clientX - bounds.left
-    const index = Math.round((relativeX / plotWidth) * Math.max(1, keys.length - 1))
+    const scaleX = bounds.width > 0 ? width / bounds.width : 1
+    const relativeX = (event.clientX - bounds.left) * scaleX - MARGIN.left
+    const index = Math.round((relativeX / Math.max(plotWidth, 1)) * Math.max(1, keys.length - 1))
     setHoverIndex(Math.min(Math.max(index, 0), keys.length - 1))
   }
 

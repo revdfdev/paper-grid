@@ -36,7 +36,24 @@ export function useColumnAutosize(
 
     const observer = new ResizeObserver(() => measure())
     observer.observe(container)
-    return () => observer.disconnect()
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const scheduleMeasure = () => {
+      clearTimeout(timer)
+      timer = setTimeout(measure, 80)
+    }
+    const mutObserver =
+      typeof MutationObserver === 'undefined' ? null : new MutationObserver(scheduleMeasure)
+    const tbody = container.querySelector('tbody')
+    if (mutObserver && tbody) {
+      mutObserver.observe(tbody, { childList: true, subtree: true, characterData: true })
+    }
+
+    return () => {
+      clearTimeout(timer)
+      observer.disconnect()
+      mutObserver?.disconnect()
+    }
   }, [container, columnKey])
 
   return widths

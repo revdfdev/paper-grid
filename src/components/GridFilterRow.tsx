@@ -13,12 +13,14 @@ export function GridFilterRow<T>({
   onFilterChange,
   showRowNumbers,
   rowSelectionColumn,
+  portal = true,
 }: {
   columns: ColumnDef<T>[]
   filters: Record<string, FilterValue>
   onFilterChange: (columnId: string, value: FilterValue) => void
   showRowNumbers: boolean
   rowSelectionColumn: boolean
+  portal?: boolean
 }) {
   const hasAnyFilter = columns.some((c) => c.filter)
   if (!hasAnyFilter) return null
@@ -39,7 +41,7 @@ export function GridFilterRow<T>({
               aria-label={`Filter ${column.name}`}
             />
           ) : column.filter?.type === 'multiSelect' ? (
-            <MultiSelectFilter column={column} value={filters[column.columnId]} onChange={onFilterChange} />
+            <MultiSelectFilter column={column} value={filters[column.columnId]} onChange={onFilterChange} portal={portal} />
           ) : null}
         </td>
       ))}

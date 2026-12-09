@@ -70,7 +70,7 @@ export function PaperDonutChart({
           {slices.map((slice, index) =>
             slice.endDeg > slice.startDeg ? (
               <path
-                key={slice.bucket.key}
+                key={`${slice.bucket.key}-${index}`}
                 d={donutSlicePath(cx, cy, outerR, innerR, slice.startDeg, slice.endDeg)}
                 fill={slice.color}
                 opacity={hoverIndex === null || hoverIndex === index ? 1 : 0.4}

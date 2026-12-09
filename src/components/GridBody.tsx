@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react'
 import type { ColumnDef, CellPosition, Density, RowId, RowSelectionMode } from '../types.js'
 import { AlertTriangle } from './icons.js'
+import { computePinnedLayout } from './pinnedOffsets.js'
 
 function pinnedClass(pinned: ColumnDef<unknown>['pinned'], isBody: boolean) {
   const solidBg = isBody ? 'bg-base-100 group-hover:bg-base-200' : ''
   if (pinned === 'right') {
-    return `sticky right-0 z-10 shadow-[inset_1px_0_0_theme(colors.base-300)] ${solidBg}`
+    return `sticky z-10 shadow-[inset_1px_0_0_theme(colors.base-300)] ${solidBg}`
   }
   if (pinned === 'left') {
-    return `sticky left-0 z-10 shadow-[inset_-1px_0_0_theme(colors.base-300)] ${solidBg}`
+    return `sticky z-10 shadow-[inset_-1px_0_0_theme(colors.base-300)] ${solidBg}`
   }
   return ''
 }
@@ -36,6 +37,7 @@ export function GridBody<T>({
   onSelectCell,
   density,
   colSpan,
+  columnWidths = {},
   getErrorMessage,
 }: {
   columns: ColumnDef<T>[]
@@ -60,9 +62,11 @@ export function GridBody<T>({
   onSelectCell: (position: CellPosition) => void
   density: Density
   colSpan: number
+  columnWidths?: Record<string, number>
   getErrorMessage: (error: unknown) => string
 }) {
   const cellPad = density === 'compact' ? 'px-3 py-1.5' : 'px-3 py-2.5'
+  const pinnedLayout = computePinnedLayout(columns, columnWidths, rowSelection !== 'none', showRowNumbers)
 
   if (isLoading) {
     return (
@@ -134,7 +138,10 @@ export function GridBody<T>({
             className={`group transition-colors hover:bg-base-200/50 ${selected ? 'bg-primary/5' : ''}`}
           >
             {rowSelection !== 'none' ? (
-              <td className={`${cellPad} w-10`}>
+              <td
+                style={pinnedLayout.hasLeftPinned ? { left: pinnedLayout.selectionLeft } : undefined}
+                className={`${cellPad} w-10 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-100 group-hover:bg-base-200' : ''}`}
+              >
                 <input
                   type={rowSelection === 'single' ? 'radio' : 'checkbox'}
                   className={rowSelection === 'single' ? 'radio radio-sm' : 'checkbox checkbox-sm'}
@@ -145,7 +152,10 @@ export function GridBody<T>({
               </td>
             ) : null}
             {showRowNumbers ? (
-              <td className={`${cellPad} w-10 text-right font-mono text-xs text-base-content/40`}>
+              <td
+                style={pinnedLayout.hasLeftPinned ? { left: pinnedLayout.rowNumberLeft } : undefined}
+                className={`${cellPad} w-10 text-right font-mono text-xs text-base-content/40 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-100 group-hover:bg-base-200' : ''}`}
+              >
                 {startIndex + index + 1}
               </td>
             ) : null}
@@ -156,6 +166,7 @@ export function GridBody<T>({
                 <td
                   key={column.columnId}
                   data-column-id={column.columnId}
+                  style={pinnedLayout.offsets[column.columnId]}
                   onClick={cellSelection ? () => onSelectCell({ rowId, columnId: column.columnId }) : undefined}
                   className={[
                     cellPad,

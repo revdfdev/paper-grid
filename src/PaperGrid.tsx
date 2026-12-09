@@ -135,6 +135,8 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
   const isFiltered =
     state.search.trim().length > 0 || Object.values(state.filters).some((value) => isFilterActive(value))
 
+  const inDialog = Boolean(container?.closest('[role="dialog"]'))
+
   const dndSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
   const handleColumnDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
@@ -208,6 +210,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
                   onToggleSelectAll={toggleSelectAllOnPage}
                   stickyHeader={stickyHeader}
                   columnWidths={columnWidths}
+                  portal={!inDialog}
                   onColumnPin={state.setColumnPin}
                 />
                 <GridBody
@@ -233,6 +236,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
                   onSelectCell={setSelectedCell}
                   density={state.density}
                   colSpan={Math.max(colSpan, 1)}
+                  columnWidths={columnWidths}
                   getErrorMessage={defaultGetErrorMessage}
                 />
               </table>

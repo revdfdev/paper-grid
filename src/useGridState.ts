@@ -195,7 +195,24 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   const orderedColumns = useMemo(() => {
     const byId = new Map(columns.map((c) => [c.columnId, c]))
     const unordered = columns.filter((c) => !columnOrder.includes(c.columnId)).map((c) => c.columnId)
-    return [...columnOrder, ...unordered]
+    let mergedOrder: string[]
+    if (unordered.length === 0) {
+      mergedOrder = columnOrder
+    } else {
+      // Insert newly added columns before trailing right-pinned columns (e.g. actions).
+      const firstTrailingRight = columnOrder.findIndex((_, idx) =>
+        columnOrder.slice(idx).every((tailId) => {
+          const col = byId.get(tailId)
+          const effPin = columnPrefs[tailId]?.pinned !== undefined ? columnPrefs[tailId].pinned : col?.pinned
+          return effPin === 'right'
+        }),
+      )
+      mergedOrder =
+        firstTrailingRight === -1
+          ? [...columnOrder, ...unordered]
+          : [...columnOrder.slice(0, firstTrailingRight), ...unordered, ...columnOrder.slice(firstTrailingRight)]
+    }
+    return mergedOrder
       .map((id) => byId.get(id))
       .filter((c): c is ColumnDef<T> => Boolean(c))
       .map((c) => {
@@ -214,7 +231,12 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   }, [])
 
   const { onPreferencesChange } = options
+  const didMountPrefsRef = useRef(false)
   useEffect(() => {
+    if (!didMountPrefsRef.current) {
+      didMountPrefsRef.current = true
+      return
+    }
     onPreferencesChange?.({ columnOrder, hiddenColumnIds: Array.from(hiddenColumnIds), density, columns: columnPrefs })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [columnOrder, hiddenColumnIds, density, columnPrefs])
