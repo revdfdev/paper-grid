@@ -90,6 +90,7 @@ the selection with `ref.clearSelection()` or a controlled `selectedRowIds`.
 | `columnId`, `name`, `render` | Required — identity, header label, cell content. |
 | `getValue` | Comparable value for sort/filter when `render` isn't a plain lookup (e.g. it renders a `<Badge>`). |
 | `sortable`, `filter` | Enable sorting and a filter row (`text` or `multiSelect`). |
+| `filter.loadOptions` | `multiSelect` only: `(search, signal) => Promise<FilterOption[]>` searches options on the server instead of listing `filter.options`. Keep passing `options` for the selected values so their labels show. |
 | `pinned` | `'left' \| 'right'` — sticky column, opaque by design (see below). |
 | `align` | `'left' \| 'right' \| 'center'`. |
 | `dataType` | `'number' \| 'date' \| 'category' \| 'text'` — lets the chart builder offer the right aggregations per column. |

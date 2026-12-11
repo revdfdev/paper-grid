@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- `multiSelect` filters take an optional `loadOptions(search, signal)`. The
+  filter then shows a search box and lists what the server returns, instead
+  of a fixed `options` list. It loads on open and 300 ms after typing stops,
+  aborts superseded requests, and shows loading, "No matches" and error
+  states. `options` still supplies labels for values already selected.
+
 ## 0.2.1
 
 - With `rowSelection="single"` the header now has a cell above the radio

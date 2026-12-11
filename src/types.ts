@@ -17,8 +17,16 @@ export interface FilterOption {
 
 export interface ColumnFilterDef {
   type: FilterKind
-  /** Required for type: 'multiSelect'. */
+  /**
+   * Required for type: 'multiSelect' unless `loadOptions` is set; with
+   * `loadOptions`, it supplies labels for values already selected.
+   */
   options?: FilterOption[]
+  /**
+   * Searches options on the server instead of listing `options`. Called when
+   * the filter opens and after typing pauses; the signal aborts superseded calls.
+   */
+  loadOptions?: (search: string, signal: AbortSignal) => Promise<FilterOption[]>
 }
 
 export type FilterValue = string | string[]

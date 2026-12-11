@@ -1,5 +1,6 @@
 import * as Popover from '@radix-ui/react-popover'
-import type { ColumnDef, FilterValue } from '../types.js'
+import { useEffect, useRef, useState } from 'react'
+import type { ColumnDef, ColumnFilterDef, FilterOption, FilterValue } from '../types.js'
 import { ChevronDown } from './icons.js'
 import type { PinnedLayout } from './pinnedOffsets.js'
 
@@ -86,7 +87,12 @@ export function MultiSelectFilter<T>({
   portal?: boolean
 }) {
   const selected = Array.isArray(value) ? value : []
-  const options = column.filter?.options ?? []
+  const loadOptions = column.filter?.loadOptions
+  const toggle = (optionValue: string) =>
+    onChange(
+      column.columnId,
+      selected.includes(optionValue) ? selected.filter((v) => v !== optionValue) : [...selected, optionValue],
+    )
 
   const content = (
     <Popover.Content
@@ -94,29 +100,11 @@ export function MultiSelectFilter<T>({
       sideOffset={6}
       className="z-[60] w-56 rounded-xl border border-base-300 bg-base-100 p-2 shadow-lg"
     >
-      <ul className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
-        {options.map((option) => {
-          const checked = selected.includes(option.value)
-          return (
-            <li key={option.value}>
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-base-200">
-                <input
-                  type="checkbox"
-                  className="checkbox checkbox-sm"
-                  checked={checked}
-                  onChange={() =>
-                    onChange(
-                      column.columnId,
-                      checked ? selected.filter((v) => v !== option.value) : [...selected, option.value],
-                    )
-                  }
-                />
-                <span className="truncate">{option.label}</span>
-              </label>
-            </li>
-          )
-        })}
-      </ul>
+      {loadOptions ? (
+        <SearchedOptions columnName={column.name} loadOptions={loadOptions} selected={selected} onToggle={toggle} />
+      ) : (
+        <OptionList options={column.filter?.options ?? []} selected={selected} onToggle={toggle} />
+      )}
       {selected.length > 0 ? (
         <button
           type="button"
@@ -144,5 +132,101 @@ export function MultiSelectFilter<T>({
       </Popover.Trigger>
       {portal ? <Popover.Portal>{content}</Popover.Portal> : content}
     </Popover.Root>
+  )
+}
+
+const SEARCH_DELAY_MS = 300
+
+function SearchedOptions({
+  columnName,
+  loadOptions,
+  selected,
+  onToggle,
+}: {
+  columnName: string
+  loadOptions: NonNullable<ColumnFilterDef['loadOptions']>
+  selected: string[]
+  onToggle: (value: string) => void
+}) {
+  const [search, setSearch] = useState('')
+  const [state, setState] = useState<
+    { status: 'loading' } | { status: 'error' } | { status: 'done'; options: FilterOption[] }
+  >({ status: 'loading' })
+  const loadRef = useRef(loadOptions)
+  loadRef.current = loadOptions
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setState({ status: 'loading' })
+    const timer = setTimeout(
+      () => {
+        loadRef.current(search.trim(), controller.signal).then(
+          (options) => {
+            if (!controller.signal.aborted) setState({ status: 'done', options })
+          },
+          () => {
+            if (!controller.signal.aborted) setState({ status: 'error' })
+          },
+        )
+      },
+      search ? SEARCH_DELAY_MS : 0,
+    )
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [search])
+
+  return (
+    <>
+      <input
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Search"
+        aria-label={`Search ${columnName}`}
+        className="input input-bordered input-xs mb-1.5 w-full"
+        autoFocus
+      />
+      {state.status === 'loading' ? (
+        <p className="px-2 py-1.5 text-sm text-base-content/50">Loading...</p>
+      ) : state.status === 'error' ? (
+        <p role="alert" className="px-2 py-1.5 text-sm text-error">
+          Could not load options
+        </p>
+      ) : state.options.length === 0 ? (
+        <p className="px-2 py-1.5 text-sm text-base-content/50">No matches</p>
+      ) : (
+        <OptionList options={state.options} selected={selected} onToggle={onToggle} />
+      )}
+    </>
+  )
+}
+
+function OptionList({
+  options,
+  selected,
+  onToggle,
+}: {
+  options: FilterOption[]
+  selected: string[]
+  onToggle: (value: string) => void
+}) {
+  return (
+    <ul className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+      {options.map((option) => (
+        <li key={option.value}>
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-base-200">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={selected.includes(option.value)}
+              onChange={() => onToggle(option.value)}
+            />
+            <span className="truncate">{option.label}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
   )
 }
