@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- The package links to its GitHub repository. No code changes.
+
 ## 0.3.0
 
 - `multiSelect` filters take an optional `loadOptions(search, signal)`. The
