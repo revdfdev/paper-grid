@@ -129,6 +129,13 @@ when there are no rows. When search or filters hide every row, the grid says
 so instead and offers "Clear search and filters". Pagination is hidden while
 there are no rows.
 
+### Fitting the page
+
+Limit the grid's height with `className` (for example `min-h-0 max-h-[60vh]`
+inside a flex column) and its rows scroll while the headings and pagination
+stay in view. Without a limit it takes its full height and the page scrolls.
+It never shrinks below 20rem, so let the page scroll on very small screens.
+
 ### Pinned columns are opaque by design
 
 A pinned column is sticky, so something is always scrolled underneath it;

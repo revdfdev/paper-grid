@@ -179,7 +179,7 @@ export function GridHeader<T>({
   )
 
   return (
-    <thead className={stickyHeader ? 'sticky top-0 z-20' : undefined}>
+    <thead className={stickyHeader ? 'sticky top-0 z-20 bg-base-100' : undefined}>
       {headRow}
       <GridFilterRow
         columns={columns}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.3
+
+- When the page limits the grid's height (`className="min-h-0 max-h-[60vh]"`),
+  the rows scroll inside it, and the headings and pagination stay in view.
+  Before, the grid kept its full height, so a page that hides its overflow cut
+  off the pagination. It never shrinks below 20rem, and a new page of rows
+  starts at the top.
+- Sticky headings and pinned cells no longer cover the page's own sticky
+  header, and rows no longer show through the heading.
+
 ## 0.3.2
 
 - Columns that arrive after the first render, such as ones named by the first

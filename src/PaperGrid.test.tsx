@@ -253,3 +253,35 @@ describe('uncontrolled page with an onPageChange listener', () => {
     expect(screen.getByText('Row 01')).toBeInTheDocument()
   })
 })
+
+// jsdom has no layout, so these pin the classes the fit depends on; the demo and the apps show the result.
+describe('fits a page that limits its height', () => {
+  const rowsArea = (container: HTMLElement) => container.querySelector('table')!.parentElement as HTMLElement
+  const frame = (container: HTMLElement) => rowsArea(container).parentElement!.parentElement as HTMLElement
+
+  it('lets the rows scroll inside, down to a minimum height', () => {
+    const { container } = render(grid({ rows: makeRows(10) }))
+    expect(rowsArea(container)).toHaveClass('min-h-0', 'overflow-auto')
+    expect(frame(container)).toHaveClass('min-h-80')
+    expect(frame(container)).not.toHaveClass('shrink-0')
+  })
+
+  it('keeps a short table at its own height', () => {
+    const { container } = render(grid({ rows: makeRows(4) }))
+    expect(frame(container)).toHaveClass('shrink-0')
+    expect(frame(container)).not.toHaveClass('min-h-80')
+  })
+
+  it('keeps its sticky cells below the page around it, and rows out of sight behind the heading', () => {
+    const { container } = render(grid())
+    expect(rowsArea(container)).toHaveClass('isolate')
+    expect(container.querySelector('thead')).toHaveClass('sticky', 'bg-base-100')
+  })
+
+  it('shows a new page from its first row', () => {
+    const { container } = render(grid({ rows: makeRows(30) }))
+    rowsArea(container).scrollTop = 120
+    fireEvent.click(screen.getByLabelText('Next page'))
+    expect(rowsArea(container).scrollTop).toBe(0)
+  })
+})

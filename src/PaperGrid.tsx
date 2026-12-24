@@ -1,5 +1,5 @@
 import { DndContext, type DragEndEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
+import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { GridBody } from './components/GridBody.js'
 import { GridHeader } from './components/GridHeader.js'
 import { GridPagination } from './components/GridPagination.js'
@@ -106,6 +106,12 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
 
   useImperativeHandle(ref, () => state.api, [state.api])
 
+  // The rows can scroll inside the grid: a new page, page size or sheet starts at its first row.
+  const rowsAreaRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (rowsAreaRef.current) rowsAreaRef.current.scrollTop = 0
+  }, [state.page, state.pageSize, activeSheet])
+
   const columnWidths = useColumnAutosize(
     container,
     useMemo(() => state.visibleColumns.map((c) => c.columnId), [state.visibleColumns]),
@@ -157,7 +163,9 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
 
       <div
         className={[
-          'flex shrink-0 items-stretch overflow-hidden',
+          'flex items-stretch overflow-hidden',
+          // With its height limited (className), the grid shrinks and its rows scroll, but it never collapses.
+          state.pageRows.length > 4 ? 'min-h-80' : 'shrink-0',
           framed ? 'rounded-2xl border border-base-300' : '',
         ].join(' ')}
       >
@@ -194,7 +202,8 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
             ) : null}
           </div>
 
-          <div className="overflow-x-auto">
+          {/* isolate: sticky cells stay below whatever the page puts above the grid. */}
+          <div ref={rowsAreaRef} className="isolate min-h-0 overflow-auto">
             <DndContext sensors={dndSensors} onDragEnd={handleColumnDragEnd}>
               <table className="w-full min-w-max border-separate border-spacing-0">
                 <GridHeader
