@@ -125,6 +125,8 @@ export interface PaperGridApi<T> {
   clearSelection: () => void
   getSelectedRowIds: () => RowId[]
   getSelectedRows: () => T[]
+  /** Ids of the columns shown now, in the order shown. */
+  getVisibleColumnIds: () => string[]
 }
 
 export interface PaperGridProps<T> {

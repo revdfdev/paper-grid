@@ -93,3 +93,66 @@ describe('useGridState preferences and pinning', () => {
     expect(layout.offsets.d).toEqual({ right: 80 })
   })
 })
+
+describe('useGridState column reorder', () => {
+  type Row = { id: number }
+  const cols = (...ids: string[]) => ids.map((id) => ({ columnId: id, name: id, render: () => null }))
+  const late = (initialPreferences?: { columnOrder: string[]; hiddenColumnIds?: string[] }) => {
+    const onPreferencesChange = vi.fn()
+    const hook = renderHook(
+      ({ columns }) =>
+        useGridState<Row>({
+          columns,
+          rows: [],
+          getRowId: (r) => r.id,
+          rowSelection: 'none',
+          pageSizeOptions: [10],
+          defaultPageSize: 10,
+          defaultDensity: 'comfortable',
+          initialPreferences,
+          onPreferencesChange,
+        }),
+      { initialProps: { columns: cols('name', 'net') } },
+    )
+    hook.rerender({ columns: cols('name', 'basic', 'net', 'hra') })
+    return { ...hook, onPreferencesChange, ids: () => hook.result.current.orderedColumns.map((c) => c.columnId) }
+  }
+
+  it('moves a column that arrived after the first render', () => {
+    const { result, ids, onPreferencesChange } = late()
+    expect(ids()).toEqual(['name', 'net', 'basic', 'hra'])
+    act(() => result.current.reorderColumns('basic', 'net'))
+    expect(ids()).toEqual(['name', 'basic', 'net', 'hra'])
+    expect(onPreferencesChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ columnOrder: ['name', 'basic', 'net', 'hra'] }),
+    )
+  })
+
+  it('moves a column onto one that arrived after the first render', () => {
+    const { result, ids } = late()
+    act(() => result.current.reorderColumns('name', 'hra'))
+    expect(ids()).toEqual(['net', 'basic', 'hra', 'name'])
+  })
+
+  it('keeps the saved place of a column that is not shown now', () => {
+    const { result, onPreferencesChange } = late({ columnOrder: ['name', 'bonus', 'net'] })
+    act(() => result.current.reorderColumns('basic', 'net'))
+    expect(onPreferencesChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ columnOrder: ['name', 'bonus', 'basic', 'net', 'hra'] }),
+    )
+  })
+
+  it('leaves the order alone for a column it does not know', () => {
+    const { result, ids, onPreferencesChange } = late()
+    act(() => result.current.reorderColumns('gone', 'net'))
+    expect(ids()).toEqual(['name', 'net', 'basic', 'hra'])
+    expect(onPreferencesChange).not.toHaveBeenCalled()
+  })
+
+  it('gives the visible columns in the order shown', () => {
+    const { result } = late({ columnOrder: ['hra', 'name', 'net'], hiddenColumnIds: ['net'] })
+    expect(result.current.api.getVisibleColumnIds()).toEqual(['hra', 'name', 'basic'])
+    act(() => result.current.reorderColumns('basic', 'hra'))
+    expect(result.current.api.getVisibleColumnIds()).toEqual(['basic', 'hra', 'name'])
+  })
+})

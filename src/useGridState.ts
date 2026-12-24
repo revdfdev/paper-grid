@@ -192,26 +192,26 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   const requestIdRef = useRef(0)
 
 
-  const orderedColumns = useMemo(() => {
+  // columnOrder plus the columns that arrived after it was set, such as ones named by the first server response.
+  const mergedOrder = useMemo(() => {
     const byId = new Map(columns.map((c) => [c.columnId, c]))
     const unordered = columns.filter((c) => !columnOrder.includes(c.columnId)).map((c) => c.columnId)
-    let mergedOrder: string[]
-    if (unordered.length === 0) {
-      mergedOrder = columnOrder
-    } else {
-      // Insert newly added columns before trailing right-pinned columns (e.g. actions).
-      const firstTrailingRight = columnOrder.findIndex((_, idx) =>
-        columnOrder.slice(idx).every((tailId) => {
-          const col = byId.get(tailId)
-          const effPin = columnPrefs[tailId]?.pinned !== undefined ? columnPrefs[tailId].pinned : col?.pinned
-          return effPin === 'right'
-        }),
-      )
-      mergedOrder =
-        firstTrailingRight === -1
-          ? [...columnOrder, ...unordered]
-          : [...columnOrder.slice(0, firstTrailingRight), ...unordered, ...columnOrder.slice(firstTrailingRight)]
-    }
+    if (unordered.length === 0) return columnOrder
+    // Insert newly added columns before trailing right-pinned columns (e.g. actions).
+    const firstTrailingRight = columnOrder.findIndex((_, idx) =>
+      columnOrder.slice(idx).every((tailId) => {
+        const col = byId.get(tailId)
+        const effPin = columnPrefs[tailId]?.pinned !== undefined ? columnPrefs[tailId].pinned : col?.pinned
+        return effPin === 'right'
+      }),
+    )
+    return firstTrailingRight === -1
+      ? [...columnOrder, ...unordered]
+      : [...columnOrder.slice(0, firstTrailingRight), ...unordered, ...columnOrder.slice(firstTrailingRight)]
+  }, [columns, columnOrder, columnPrefs])
+
+  const orderedColumns = useMemo(() => {
+    const byId = new Map(columns.map((c) => [c.columnId, c]))
     return mergedOrder
       .map((id) => byId.get(id))
       .filter((c): c is ColumnDef<T> => Boolean(c))
@@ -219,7 +219,7 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
         const override = columnPrefs[c.columnId]?.pinned
         return override === undefined ? c : { ...c, pinned: override ?? undefined }
       })
-  }, [columns, columnOrder, columnPrefs])
+  }, [columns, mergedOrder, columnPrefs])
 
   const visibleColumns = useMemo(
     () => orderedColumns.filter((c) => !hiddenColumnIds.has(c.columnId)),
@@ -415,16 +415,14 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
   }, [])
 
   const reorderColumns = useCallback((fromId: string, toId: string) => {
-    setColumnOrder((current) => {
-      const next = [...current]
-      const fromIndex = next.indexOf(fromId)
-      const toIndex = next.indexOf(toId)
-      if (fromIndex === -1 || toIndex === -1) return current
-      next.splice(fromIndex, 1)
-      next.splice(toIndex, 0, fromId)
-      return next
-    })
-  }, [])
+    const next = [...mergedOrder]
+    const fromIndex = next.indexOf(fromId)
+    const toIndex = next.indexOf(toId)
+    if (fromIndex === -1 || toIndex === -1) return
+    next.splice(fromIndex, 1)
+    next.splice(toIndex, 0, fromId)
+    setColumnOrder(next)
+  }, [mergedOrder])
 
   // Rows behind selected ids. Server mode only has the current page, so rows selected on other
   // pages come from the copy kept when they were selected.
@@ -500,8 +498,9 @@ export function useGridState<T>(options: UseGridStateOptions<T>) {
       clearSelection,
       getSelectedRowIds: () => Array.from(selectedRowIds),
       getSelectedRows: () => rowsForSelection(selectedRowIds),
+      getVisibleColumnIds: () => visibleColumns.map((c) => c.columnId),
     }),
-    [dataSource, runServerFetch, clearSelection, selectedRowIds, rowsForSelection],
+    [dataSource, runServerFetch, clearSelection, selectedRowIds, rowsForSelection, visibleColumns],
   )
 
   return {

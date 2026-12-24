@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2
+
+- Columns that arrive after the first render, such as ones named by the first
+  server response, can be dragged to a new place. Before, the drag was ignored.
+- The grid ref has `getVisibleColumnIds()`: the columns shown now, in order.
+
 ## 0.3.1
 
 - The package links to its GitHub repository. No code changes.
