@@ -79,7 +79,7 @@ export function GridToolbar<T>({
       </div>
 
       {hasActiveFilters ? (
-        <div className="flex flex-wrap items-center gap-2 border-t border-base-300 bg-base-200/40 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 border-t border-base-300 px-3 py-2">
           {search.trim() ? (
             <button
               type="button"

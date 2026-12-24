@@ -8,9 +8,9 @@ import { ChevronDown, ChevronsUpDown, ChevronUp, GripVertical } from './icons.js
 import { computePinnedLayout } from './pinnedOffsets.js'
 
 function pinnedHeaderClass(pinned: ColumnDef<unknown>['pinned']) {
-  const solidBg = 'bg-base-200/95'
-  if (pinned === 'right') return `sticky z-10 ${solidBg} shadow-[inset_1px_0_0_theme(colors.base-300)]`
-  if (pinned === 'left') return `sticky z-10 ${solidBg} shadow-[inset_-1px_0_0_theme(colors.base-300)]`
+  // Solid: other headings scroll behind a pinned one.
+  if (pinned === 'right') return 'sticky z-10 bg-base-100 shadow-[inset_1px_0_0_theme(colors.base-300)]'
+  if (pinned === 'left') return 'sticky z-10 bg-base-100 shadow-[inset_-1px_0_0_theme(colors.base-300)]'
   return ''
 }
 
@@ -48,7 +48,7 @@ function HeaderCell<T>({
         ...pinnedStyle,
       }}
       className={[
-        'border-b border-base-300 bg-base-200/70 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-base-content/70',
+        'border-b border-base-300 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-base-content/70',
         column.align === 'right' ? 'text-right' : 'text-left',
         sortable.isDragging ? 'opacity-60' : '',
         pinnedHeaderClass(column.pinned),
@@ -134,7 +134,7 @@ export function GridHeader<T>({
       {rowSelection === 'multi' ? (
         <th
           style={pinnedLayout.hasLeftPinned ? { left: pinnedLayout.selectionLeft } : undefined}
-          className={`w-10 border-b border-base-300 bg-base-200/70 px-3 py-2 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-200/95' : ''}`}
+          className={`w-10 border-b border-base-300 px-3 py-2 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-100' : ''}`}
         >
           <input
             type="checkbox"
@@ -147,7 +147,7 @@ export function GridHeader<T>({
       ) : rowSelection === 'single' ? (
         <th
           style={pinnedLayout.hasLeftPinned ? { left: pinnedLayout.selectionLeft } : undefined}
-          className={`w-10 border-b border-base-300 bg-base-200/70 px-3 py-2 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-200/95' : ''}`}
+          className={`w-10 border-b border-base-300 px-3 py-2 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-100' : ''}`}
         >
           <span className="sr-only">Select</span>
         </th>
@@ -155,7 +155,7 @@ export function GridHeader<T>({
       {showRowNumbers ? (
         <th
           style={pinnedLayout.hasLeftPinned ? { left: pinnedLayout.rowNumberLeft } : undefined}
-          className={`w-10 border-b border-base-300 bg-base-200/70 px-3 py-2 text-right text-xs font-semibold text-base-content/50 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-200/95' : ''}`}
+          className={`w-10 border-b border-base-300 px-3 py-2 text-right text-xs font-semibold text-base-content/50 ${pinnedLayout.hasLeftPinned ? 'sticky z-10 bg-base-100' : ''}`}
         >
           #
         </th>

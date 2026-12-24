@@ -140,8 +140,8 @@ export interface PaperGridProps<T> {
   rowSelection?: RowSelectionMode
   cellSelection?: boolean
   stickyHeader?: boolean
-  /** Whether the grid draws its own card border/rounding. Set false when nesting
-   *  PaperGrid inside a host app's own Card/Paper component. Default true. */
+  /** Whether the grid draws its own raised card (border, shadow, rounding). Set false
+   *  when nesting PaperGrid inside a host app's own card. Default true. */
   framed?: boolean
   showRowNumbers?: boolean
   columnReorder?: boolean

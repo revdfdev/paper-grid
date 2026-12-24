@@ -278,6 +278,39 @@ describe('fits a page that limits its height', () => {
     expect(container.querySelector('thead')).toHaveClass('sticky', 'bg-base-100')
   })
 
+  it('draws the raised card itself, around the whole table', () => {
+    const { container } = render(grid())
+    expect(frame(container)).toHaveClass('isolate', 'border', 'bg-base-100', 'shadow-md')
+    expect(frame(container)).toContainElement(screen.getByLabelText('Next page'))
+  })
+
+  it('leaves the card to the page when framed is false, and still stays below it', () => {
+    const { container } = render(grid({ framed: false }))
+    expect(frame(container)).toHaveClass('isolate')
+    expect(frame(container)).not.toHaveClass('shadow-md')
+    expect(frame(container)).not.toHaveClass('border')
+  })
+
+  it('hides the headings that scroll behind a pinned heading', () => {
+    const { container } = render(
+      grid({
+        showRowNumbers: true,
+        columns: columns.map((column, i) => (i === 0 ? { ...column, pinned: 'left' as const } : column)),
+      }),
+    )
+    const pinned = [...container.querySelectorAll('thead tr:first-child th.sticky')]
+    expect(pinned).toHaveLength(2)
+    for (const cell of pinned) {
+      expect(cell).toHaveClass('bg-base-100')
+    }
+  })
+
+  it("uses the theme's own background for the whole table", () => {
+    const { container } = render(grid({ framed: false, showRowNumbers: true }))
+    expect(frame(container)).toHaveClass('bg-base-100')
+    for (const cell of container.querySelectorAll('thead th')) expect(cell.className).not.toContain('bg-base-200')
+  })
+
   it('shows a new page from its first row', () => {
     const { container } = render(grid({ rows: makeRows(30) }))
     rowsArea(container).scrollTop = 120

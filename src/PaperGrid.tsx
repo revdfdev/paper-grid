@@ -163,10 +163,11 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
 
       <div
         className={[
-          'flex items-stretch overflow-hidden',
+          // isolate: the grid's sticky cells stay below whatever the page puts above it.
+          'isolate flex items-stretch overflow-hidden bg-base-100',
           // With its height limited (className), the grid shrinks and its rows scroll, but it never collapses.
           state.pageRows.length > 4 ? 'min-h-80' : 'shrink-0',
-          framed ? 'rounded-2xl border border-base-300' : '',
+          framed ? 'rounded-[var(--paper-grid-radius,1rem)] border border-base-300 shadow-md' : '',
         ].join(' ')}
       >
         {rowActions && rowActions.length > 0 ? (
@@ -202,7 +203,7 @@ function PaperGridInner<T>(props: PaperGridProps<T>, ref: React.ForwardedRef<Pap
             ) : null}
           </div>
 
-          {/* isolate: sticky cells stay below whatever the page puts above the grid. */}
+          {/* isolate: sticky cells stay below the grid's own menus. */}
           <div ref={rowsAreaRef} className="isolate min-h-0 overflow-auto">
             <DndContext sensors={dndSensors} onDragEnd={handleColumnDragEnd}>
               <table className="w-full min-w-max border-separate border-spacing-0">

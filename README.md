@@ -171,9 +171,11 @@ localStorage, etc.) and pass it back in as `initialPreferences` next time.
 <PaperGrid {...props} framed={false} />
 ```
 
-By default `PaperGrid` draws its own `rounded-2xl border` card around the
+By default `PaperGrid` draws its own raised card (border and shadow) around the
 table and both rails. Set `framed={false}` when you're nesting it inside a
-host app's own Card/Paper component, so you don't get a card inside a card.
+host app's own card, so you don't get a card inside a card. Set the
+`--paper-grid-radius` CSS variable to change the corners (default `1rem`,
+`0px` for square).
 
 ## Charts
 

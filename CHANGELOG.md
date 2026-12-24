@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4
+
+- The framed grid is a raised card: it has a shadow as well as the border.
+  `--paper-grid-radius` sets its corners.
+- The whole table, headings included, uses the theme's `base-100` background.
+- Pinned headings are solid, so the headings that scroll behind them no longer
+  show through.
+
 ## 0.3.3
 
 - When the page limits the grid's height (`className="min-h-0 max-h-[60vh]"`),
